@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إدارة المستخدمين</title>
+<style>
+    body {
+        font-family: "Cairo", Arial, sans-serif;
+        background: #f4f6f8;
+        direction: rtl;
+        text-align: right;
+        padding: 15px;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: auto;
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+        text-align: center;
+        color: #004aad;
+    }
+
+    a.button, button {
+        padding: 8px 12px;
+        background: #004aad;
+        color: white;
+        text-decoration: none;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    a.button:hover, button:hover {
+        background: #003580;
+    }
+
+    .delete {
+        background: #d9534f;
+    }
+
+    .delete:hover {
+        background: #b52b27;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+
+    th, td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+        font-size: 14px;
+    }
+
+    th {
+        background: #004aad;
+        color: white;
+    }
+
+    tr:nth-child(even) {
+        background: #f9f9f9;
+    }
+
+    .actions {
+        display: flex;
+        gap: 5px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    @media (max-width: 600px) {
+        table, thead, tbody, th, td, tr {
+            display: block;
+            width: 100%;
+        }
+
+        tr {
+            margin-bottom: 15px;
+            background: #fff;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+
+        td {
+            text-align: right;
+            padding: 6px 10px;
+            display: flex;
+            justify-content: space-between;
+            border: none;
+            position: relative;
+        }
+
+        td::before {
+            content: attr(data-label);
+            font-weight: bold;
+            color: #004aad;
+        }
+
+        th {
+            display: none;
+        }
+
+        .actions {
+            justify-content: flex-start;
+        }
+    }
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>إدارة المستخدمين</h2>
+
+    <a href="{% url 'dashboard' %}" class="button" style="margin-bottom:10px;">⬅ الرجوع للرئيسية</a>
+    <a href="{% url 'add_user' %}" class="button" style="margin-bottom:10px;">➕ إضافة مستخدم</a>
+
+    <table>
+        <thead>
+            <tr>
+                <th>اسم المستخدم</th>
+                <th>الدور</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr>
+                <td data-label="اسم المستخدم">{{ user.username }}</td>
+                <td data-label="الدور">
+                    {% if user.role == 'admin' %}
+                        <strong style="color:#004aad;">مدير</strong>
+                    {% elif user.role == 'operator' %}
+                        مشغل
+                    {% else %}
+                        عارض
+                    {% endif %}
+                </td>
+                <td data-label="الإجراءات" class="actions">
+                    <a href="{% url 'edit_user' user.id %}" class="button">تعديل</a>
+                    
+                    <form method="post" action="{% url 'delete_user' user.id %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="button delete" onclick="return confirm('هل أنت متأكد من حذف هذا المستخدم؟')">حذف</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3">لا يوجد مستخدمون حالياً.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}إدارة العربيات{% endblock %}
+{% block header_title %}إدارة العربيات{% endblock %}
+
+{% block content %}
+<style>
+ul {
+    list-style: none;
+    padding: 0;
+}
+
+li {
+    padding: 12px;
+    margin-bottom: 10px;
+    background: #f0f4f8;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+button {
+    background: #004aad;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #003580;
+}
+
+h2 {
+    margin-top: 25px;
+    color: #004aad;
+}
+</style>
+
+<h2>العربيات للتوزين</h2>
+<ul>
+{% for v in vehicles_weighing %}
+    <li>
+        <span>
+            {{ v.vehicle_number }} | السائق: {{ v.driver_name }} |
+            دخول: {{ v.last_entry_time|default:"لم يتم الدخول" }} |
+            خروج: {{ v.last_exit_time|default:"لم يتم الخروج" }}
+        </span>
+        <form action="{% url 'vehicle_exit' v.id %}" method="post" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit">تسجيل خروج</button>
+        </form>
+    </li>
+{% empty %}
+    <li>لا توجد عربيات للتوزين حالياً</li>
+{% endfor %}
+</ul>
+
+<h2>العربيات للزيارة فقط</h2>
+<ul>
+{% for v in vehicles_visit %}
+    <li>
+        {{ v.vehicle_number }} | السائق: {{ v.driver_name }}
+    </li>
+{% empty %}
+    <li>لا توجد عربيات للزيارة حالياً</li>
+{% endfor %}
+</ul>
+
+<a href="{% url 'add_vehicle' %}" class="button">إضافة عربية جديدة</a>
+{% endblock %}

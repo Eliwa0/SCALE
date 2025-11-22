@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}إضافة مستخدم جديد{% endblock %}
+{% block header_title %}إضافة مستخدم جديد{% endblock %}
+
+{% block content %}
+<style>
+    form {
+        text-align: right;
+        max-width: 500px;
+        margin: auto;
+    }
+
+    label {
+        display: block;
+        font-weight: bold;
+        margin-top: 15px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+        width: 100%;
+        padding: 10px;
+        margin-top: 6px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 15px;
+        box-sizing: border-box;
+    }
+
+    select {
+        background: #fff;
+    }
+
+    button {
+        background: #004aad;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 12px 20px;
+        margin-top: 20px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: 0.3s;
+        width: 100%;
+    }
+
+    button:hover {
+        background: #003580;
+    }
+
+    @media (max-width: 600px) {
+        form {
+            width: 100%;
+            padding: 10px;
+        }
+
+        input, select, button {
+            font-size: 15px;
+        }
+    }
+</style>
+
+<h2 style="text-align:center; color:#004aad; margin-bottom:20px;">
+    <i class="fa-solid fa-user-plus"></i> إضافة مستخدم جديد
+</h2>
+
+<form method="post">
+    {% csrf_token %}
+
+    <label>اسم المستخدم:</label>
+    <input type="text" name="username" placeholder="أدخل اسم المستخدم" required>
+
+    <label>كلمة المرور:</label>
+    <input type="password" name="password" placeholder="أدخل كلمة المرور" required>
+
+    <label>الصلاحية:</label>
+    <select name="role" required>
+        <option value="">-- اختر الصلاحية --</option>
+        <option value="admin">مدير النظام</option>
+        <option value="operator">مشغل</option>
+        <option value="viewer">عارض</option>
+    </select>
+
+    <button type="submit">
+        <i class="fa-solid fa-save"></i> حفظ المستخدم
+    </button>
+</form>
+{% endblock %}

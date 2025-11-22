@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سجلات العمليات</title>
+
+<style>
+    body { font-family: "Cairo", sans-serif; background-color: #f5f6fa; margin:0; padding:0; }
+    header { background-color: #007bff; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.2); flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 22px; }
+    header a { color: white; text-decoration: none; background-color: #0056b3; padding: 8px 16px; border-radius: 6px; transition: 0.3s; margin-top: 5px; }
+    header a:hover { background-color: #004494; }
+    .container { max-width: 1200px; margin: 40px auto; background-color: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    h2 { text-align: center; color: #333; margin-bottom: 25px; }
+    form.filter { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+    input, select, button { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+    button { background-color: #007bff; color: white; border: none; cursor: pointer; transition: 0.3s; }
+    button:hover { background-color: #0056b3; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px; }
+    th { background-color: #f1f1f1; color: #333; }
+    tr:nth-child(even) { background-color: #fafafa; }
+    tr:hover { background-color: #eef4ff; }
+    td { color: #444; }
+    .delete-btn { background-color: #ff4d4f; padding: 4px 10px; border-radius: 4px; font-size: 12px; text-decoration: none; color: white; }
+    .delete-btn:hover { background-color: #d9363e; }
+    .empty { text-align: center; color: #777; padding: 15px; }
+    @media (max-width: 768px) {
+        form.filter { flex-direction: column; align-items: stretch; }
+        input, select, button { width: 100%; }
+        table, thead, tbody, th, td, tr { display: block; }
+        tr { margin-bottom: 15px; background-color: #fff; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); padding: 10px; }
+        td { display: flex; justify-content: space-between; padding: 8px; border: none; }
+        td::before { content: attr(data-label); font-weight: bold; color: #007bff; }
+        th { display: none; }
+    }
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>سجلات العمليات</h1>
+    <a href="{% url 'dashboard' %}">الرجوع للرئيسية</a>
+</header>
+
+<div class="container">
+    <h2>سجلات العمليات</h2>
+
+    <!-- نموذج الفلترة -->
+    <form method="get" class="filter">
+        <input type="text" name="q" placeholder="بحث عام..." value="{{ query }}">
+        <select name="user">
+            <option value="">-- كل المستخدمين --</option>
+            {% for u in users %}
+                <option value="{{ u.id }}" {% if filter_user|add:'' == u.id|add:'' %}selected{% endif %}>{{ u.username }}</option>
+            {% endfor %}
+        </select>
+        <select name="operation">
+            <option value="">-- كل العمليات --</option>
+            {% for code, label in OperationRecord.OPERATION_CHOICES %}
+                <option value="{{ code }}" {% if filter_operation == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="item">
+            <option value="">-- كل الأصناف --</option>
+            {% for i in items %}
+                <option value="{{ i.id }}" {% if filter_item|add:'' == i.id|add:'' %}selected{% endif %}>{{ i.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">🔍 بحث</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>المستخدم</th>
+                <th>العملية</th>
+                <th>الصنف</th>
+                <th>العنصر</th>
+                <th>سجل الوزن</th>
+                <th>صافي الوزن</th>
+                <th>الوصف</th>
+                <th>التاريخ</th>
+                <!-- فقط للمسؤول يظهر زر الحذف -->
+                {% if request.user.role == "admin" %}
+                    <th>حذف</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+                <tr>
+                    <td data-label="#"> {{ forloop.counter }} </td>
+                    <td data-label="المستخدم">{% if log.user %}{{ log.user.username }}{% else %}-{% endif %}</td>
+                    <td data-label="العملية">{{ log.get_operation_type_display }}</td>
+                    <td data-label="الصنف">{% if log.item %}{{ log.item.name }}{% else %}-{% endif %}</td>
+                    <td data-label="العنصر">{% if log.element %}{{ log.element.name }}{% else %}-{% endif %}</td>
+                    <td data-label="سجل الوزن">{% if log.scale_record %}{{ log.scale_record.weight }}{% else %}-{% endif %}</td>
+                    <td data-label="صافي الوزن">{% if log.scale_record %}{{ log.scale_record.net_weight }}{% else %}-{% endif %}</td>
+                    <td data-label="الوصف">{{ log.description }}</td>
+                    <td data-label="التاريخ">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+
+                    <!-- زر الحذف يظهر فقط للـ admin -->
+                    {% if request.user.role == "admin" %}
+                        <td data-label="حذف">
+                            <form method="post" action="{% url 'delete_operation' log.id %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذا السجل؟');">
+                                {% csrf_token %}
+                                <button type="submit" class="delete-btn">حذف</button>
+                            </form>
+                        </td>
+                    {% endif %}
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="10" class="empty">🚫 لا توجد سجلات حالياً.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+</body>
+</html>

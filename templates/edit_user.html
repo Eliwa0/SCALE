@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}تعديل المستخدم{% endblock %}
+{% block header_title %}تعديل المستخدم{% endblock %}
+
+{% block content %}
+<style>
+    .container-form {
+        max-width: 500px;
+        margin: 30px auto;
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    h2 {
+        text-align: center;
+        color: #004aad;
+        margin-bottom: 20px;
+    }
+
+    form label {
+        display: block;
+        font-weight: bold;
+        margin-top: 15px;
+        margin-bottom: 5px;
+    }
+
+    form input[type="text"],
+    form select {
+        width: 100%;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        font-size: 15px;
+        box-sizing: border-box;
+    }
+
+    form button {
+        width: 100%;
+        margin-top: 20px;
+        background-color: #004aad;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 12px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+
+    form button:hover {
+        background-color: #003580;
+    }
+
+    @media (max-width: 600px) {
+        .container-form {
+            margin: 15px;
+            padding: 20px;
+        }
+
+        form button {
+            font-size: 15px;
+        }
+    }
+</style>
+
+<div class="container-form">
+    <h2>تعديل المستخدم</h2>
+
+    <form method="post">
+        {% csrf_token %}
+        <label>اسم المستخدم:</label>
+        <input type="text" name="username" value="{{ user.username }}" required>
+
+        <label>الصلاحية:</label>
+        <select name="role" required>
+            <option value="admin" {% if user.role == "admin" %}selected{% endif %}>مدير</option>
+            <option value="operator" {% if user.role == "operator" %}selected{% endif %}>مشغل</option>
+            <option value="viewer" {% if user.role == "viewer" %}selected{% endif %}>عارض</option>
+        </select>
+
+        <button type="submit">حفظ التعديلات</button>
+    </form>
+</div>
+{% endblock %}

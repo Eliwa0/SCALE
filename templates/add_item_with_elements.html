@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}إضافة صنف + العناصر{% endblock %}
+{% block header_title %}إضافة صنف + العناصر الخاصة به{% endblock %}
+
+{% block content %}
+<style>
+    form {
+        text-align: right;
+    }
+
+    label {
+        display: block;
+        font-weight: bold;
+        margin-top: 12px;
+    }
+
+    input[type="text"], input[type="number"] {
+        width: 100%;
+        padding: 10px;
+        margin-top: 6px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        font-size: 15px;
+        box-sizing: border-box;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+        background: #fafafa;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    th {
+        background: #004aad;
+        color: white;
+        padding: 10px;
+        font-size: 15px;
+    }
+
+    td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+    }
+
+    .add-btn, .remove-btn, .save-btn {
+        background: #004aad;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 16px;
+        margin-top: 15px;
+        cursor: pointer;
+        transition: 0.3s;
+        font-size: 15px;
+    }
+
+    .add-btn:hover, .save-btn:hover {
+        background: #003580;
+    }
+
+    .remove-btn {
+        background: #c0392b;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .remove-btn:hover {
+        background: #922b21;
+    }
+
+    @media (max-width: 600px) {
+        th, td {
+            font-size: 14px;
+            padding: 8px;
+        }
+
+        input[type="text"], input[type="number"] {
+            font-size: 14px;
+        }
+
+        .add-btn, .save-btn {
+            width: 100%;
+            font-size: 16px;
+        }
+    }
+</style>
+
+<h2 style="text-align:center; margin-bottom:20px;">
+    <i class="fa-solid fa-box-open"></i> إضافة صنف جديد + العناصر الخاصة به
+</h2>
+
+<form method="post">
+    {% csrf_token %}
+
+    <label>اسم الصنف:</label>
+    <input type="text" name="item_name" placeholder="اكتب اسم الصنف..." required>
+
+    <label>كود الصنف:</label>
+    <input type="text" name="item_code" placeholder="اكتب كود الصنف..." required>
+
+    <h3 style="margin-top:25px; color:#004aad;"><i class="fa-solid fa-cubes"></i> العناصر</h3>
+
+    <table id="elementsTable">
+        <tr>
+            <th>اسم العنصر</th>
+            <th>الوزن (كجم)</th>
+            <th>إجراء</th>
+        </tr>
+        <tr>
+            <td><input type="text" name="element_name[]" placeholder="اسم العنصر" required></td>
+            <td><input type="number" step="0.01" name="element_weight[]" placeholder="0.00" required></td>
+            <td><button type="button" class="remove-btn" onclick="this.closest('tr').remove()">
+                <i class="fa-solid fa-trash"></i> حذف
+            </button></td>
+        </tr>
+    </table>
+
+    <button type="button" class="add-btn" onclick="addElementRow()">
+        <i class="fa-solid fa-plus"></i> إضافة عنصر آخر
+    </button>
+
+    <button type="submit" class="save-btn">
+        <i class="fa-solid fa-save"></i> حفظ الصنف والعناصر
+    </button>
+</form>
+
+<script>
+    function addElementRow() {
+        const table = document.getElementById('elementsTable');
+        const row = table.insertRow();
+        row.innerHTML = `
+            <td><input type="text" name="element_name[]" placeholder="اسم العنصر" required></td>
+            <td><input type="number" step="0.01" name="element_weight[]" placeholder="0.00" required></td>
+            <td><button type="button" class="remove-btn" onclick="this.closest('tr').remove()">
+                <i class="fa-solid fa-trash"></i> حذف
+            </button></td>
+        `;
+    }
+</script>
+{% endblock %}

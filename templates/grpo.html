@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRPO System</title>
+<style>
+/* نفس الـ CSS السابق */
+body { font-family: "Cairo", Arial, sans-serif; background: #f5f6fa; margin: 0; padding: 0; direction: rtl; }
+.container { max-width: 1200px; margin: 20px auto; padding: 20px; background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+h2 { text-align: center; color: #004aad; }
+label { display: block; margin: 10px 0 5px; }
+input, select { width: 100%; padding: 8px; margin-bottom: 10px; border-radius: 5px; border: 1px solid #ccc; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+table, th, td { border: 1px solid #ccc; }
+th, td { padding: 8px; text-align: center; }
+button { padding: 10px 15px; border: none; border-radius: 5px; background: #004aad; color: #fff; cursor: pointer; margin-top: 10px; }
+button:hover { background: #003080; }
+#resultDiv { margin-top: 15px; padding: 10px; border-radius: 5px; }
+.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); justify-content:center; align-items:center; }
+.modal-content { background:#fff; padding:20px; border-radius:10px; width:450px; max-height: 80vh; overflow-y: auto; }
+.modal-header { font-weight:bold; margin-bottom:10px; }
+.modal-close { float:right; cursor:pointer; color:#f00; }
+.line-input { width: 90%; padding: 5px; margin: 2px; }
+.bin-item { background: #f8f9fa; padding: 8px; margin: 5px 0; border-radius: 5px; border: 1px solid #dee2e6; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>نموذج GRPO - استلام البضائع</h2>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <div>
+      <label>كود المورد (CardCode)</label>
+      <input type="text" id="vendor" placeholder="أدخل Vendor Code">
+    </div>
+    <div>
+      <label>تاريخ المستند (DocDate)</label>
+      <input type="date" id="docDate">
+    </div>
+    <div>
+      <label>تاريخ التسجيل (Posting Date)</label>
+      <input type="date" id="postingDate">
+    </div>
+    <div>
+      <label>تاريخ الاستحقاق (Due Date)</label>
+      <input type="date" id="dueDate">
+    </div>
+  </div>
+
+  <h3>تفاصيل الأصناف</h3>
+  <table id="linesTable">
+    <thead>
+      <tr>
+        <th>كود الصنف</th>
+        <th>الكمية</th>
+        <th>المستودع</th>
+        <th>سعر الوحدة</th>
+        <th>الباتش & Bins</th>
+        <th>إجراء</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <button type="button" onclick="addLine()">إضافة صنف</button>
+
+  <div style="text-align: center; margin-top: 20px;">
+    <button type="button" onclick="submitGRPO()" style="background: #28a745; padding: 12px 30px;">إنشاء GRPO</button>
+    <button type="button" onclick="clearForm()" style="background: #6c757d; margin-right: 10px;">مسح النموذج</button>
+  </div>
+
+  <div id="resultDiv"></div>
+</div>
+
+<!-- Modal Create Batch & Bins -->
+<div id="batchModal" class="modal">
+  <div class="modal-content">
+    <span class="modal-close" onclick="closeBatchModal()">×</span>
+    <div class="modal-header">إدارة الباتش و Bins</div>
+    
+    <label>رقم الباتش (BatchNumber) *</label>
+    <input type="text" id="batchNumber" placeholder="BATCH-001">
+    
+    <label>الرقم التسلسلي للشركة المصنعة</label>
+    <input type="text" id="manufacturerSerial" placeholder="اختياري">
+    
+    <label>الرقم التسلسلي الداخلي</label>
+    <input type="text" id="internalSerial" placeholder="اختياري">
+    
+    <label>الكمية الإجمالية *</label>
+    <input type="number" id="batchQuantity" step="0.001" min="0.001">
+    
+    <label>كود المستودع *</label>
+    <input type="text" id="batchWarehouse" placeholder="10102">
+    
+    <label>تاريخ القبول (AdmissionDate)</label>
+    <input type="date" id="admissionDate">
+    
+    <label>تاريخ الانتهاء</label>
+    <input type="date" id="expirationDate">
+    
+    <hr style="margin: 15px 0;">
+    
+    <div class="modal-header">إدارة Bins (مطلوب)</div>
+    <div style="margin-bottom: 10px;">
+      <button type="button" onclick="loadAvailableBins()" style="background: #17a2b8; padding: 5px 10px;">
+        جلب البن لوكيشنات المتاحة
+      </button>
+      <div id="binStatus" style="font-size: 12px; color: #666; margin-top: 5px;"></div>
+    </div>
+    <div id="binsContainer">
+      <div class="bin-item">
+        <label>Bin AbsEntry *</label>
+        <input type="number" class="binAbsEntry" placeholder="2" value="2">
+        <label>الكمية في هذا Bin *</label>
+        <input type="number" class="binQuantity" placeholder="الكمية" value="1000" min="0.001" step="0.001">
+        <button type="button" onclick="removeBin(this)" style="background: #dc3545; padding: 3px 8px; margin-top: 5px;">حذف</button>
+      </div>
+    </div>
+    <button type="button" onclick="addBin()" style="background: #17a2b8; padding: 5px 10px; margin: 5px 0;">إضافة Bin</button>
+    
+    <div style="margin-top: 15px; text-align: center;">
+      <button type="button" onclick="saveBatch()" style="background: #28a745;">حفظ الباتش و Bins</button>
+      <button type="button" onclick="closeBatchModal()" style="background: #6c757d; margin-right: 10px;">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let lines = [];
+let currentLineIndex = null;
+let availableBins = [];
+
+function addLine() {
+  const tableBody = document.querySelector("#linesTable tbody");
+  const rowIndex = lines.length;
+  
+  lines.push({ 
+    itemCode: "", 
+    quantity: 1, 
+    warehouse: "", 
+    unitPrice: 0, 
+    batchNumbers: [],
+    binAllocations: [] 
+  });
+
+  const row = document.createElement("tr");
+  row.innerHTML = `
+    <td><input type="text" class="line-input" placeholder="ItemCode" onchange="updateLine(${rowIndex}, 'itemCode', this.value)"></td>
+    <td><input type="number" class="line-input" value="1" step="0.001" min="0.001" onchange="updateLine(${rowIndex}, 'quantity', parseFloat(this.value))"></td>
+    <td><input type="text" class="line-input" placeholder="10102" onchange="updateLine(${rowIndex}, 'warehouse', this.value)"></td>
+    <td><input type="number" class="line-input" value="0" step="0.01" min="0" onchange="updateLine(${rowIndex}, 'unitPrice', parseFloat(this.value))"></td>
+    <td>
+      <button type="button" onclick="openBatchModal(${rowIndex})" style="background: #17a2b8; padding: 5px 10px; font-size: 12px;">
+        إدارة الباتش & Bins
+      </button>
+      <div id="batchInfo-${rowIndex}" style="font-size: 11px; color: #666;"></div>
+    </td>
+    <td><button type="button" onclick="removeLine(${rowIndex})" style="background: #dc3545; padding: 5px 10px;">حذف</button></td>
+  `;
+  tableBody.appendChild(row);
+}
+
+function updateLine(index, key, value) {
+  lines[index][key] = value;
+  if (key === 'quantity' && lines[index].batchNumbers.length > 0) {
+    lines[index].batchNumbers[0].Quantity = value;
+  }
+}
+
+function removeLine(index) {
+  lines.splice(index, 1);
+  renderLinesTable();
+}
+
+function renderLinesTable() {
+  const tableBody = document.querySelector("#linesTable tbody");
+  tableBody.innerHTML = "";
+  lines.forEach((line, index) => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td><input type="text" class="line-input" value="${line.itemCode}" placeholder="ItemCode" onchange="updateLine(${index}, 'itemCode', this.value)"></td>
+      <td><input type="number" class="line-input" value="${line.quantity}" step="0.001" min="0.001" onchange="updateLine(${index}, 'quantity', parseFloat(this.value))"></td>
+      <td><input type="text" class="line-input" value="${line.warehouse}" placeholder="10102" onchange="updateLine(${index}, 'warehouse', this.value)"></td>
+      <td><input type="number" class="line-input" value="${line.unitPrice}" step="0.01" min="0" onchange="updateLine(${index}, 'unitPrice', parseFloat(this.value))"></td>
+      <td>
+        <button type="button" onclick="openBatchModal(${index})" style="background: #17a2b8; padding: 5px 10px; font-size: 12px;">
+          ${line.batchNumbers.length > 0 ? 'تعديل' : 'إضافة'} باتش & Bins
+        </button>
+        <div id="batchInfo-${index}" style="font-size: 11px; color: #666;">
+          ${line.batchNumbers.length > 0 ? `باتش: ${line.batchNumbers[0].BatchNumber} | Bins: ${line.binAllocations.length}` : 'لا يوجد باتش أو Bins'}
+        </div>
+      </td>
+      <td><button type="button" onclick="removeLine(${index})" style="background: #dc3545; padding: 5px 10px;">حذف</button></td>
+    `;
+    tableBody.appendChild(row);
+  });
+}
+
+function openBatchModal(index) {
+  currentLineIndex = index;
+  const line = lines[index];
+  const batch = line.batchNumbers.length > 0 ? line.batchNumbers[0] : null;
+  
+  document.getElementById("batchNumber").value = batch?.BatchNumber || "";
+  document.getElementById("manufacturerSerial").value = batch?.ManufacturerSerialNumber || "";
+  document.getElementById("internalSerial").value = batch?.InternalSerialNumber || "";
+  document.getElementById("batchQuantity").value = line.quantity;
+  document.getElementById("batchWarehouse").value = line.warehouse;
+  document.getElementById("admissionDate").value = batch?.AddmisionDate?.split('T')[0] || "";
+  document.getElementById("expirationDate").value = batch?.ExpiryDate || "";
+  
+  // تحميل Bins الحالية
+  const binsContainer = document.getElementById("binsContainer");
+  binsContainer.innerHTML = "";
+  if (line.binAllocations.length > 0) {
+    line.binAllocations.forEach((bin, binIndex) => {
+      addBinElement(bin.BinAbsEntry, bin.Quantity);
+    });
+  } else {
+    // إضافة bin افتراضي
+    addBinElement(2, line.quantity);
+  }
+  
+  document.getElementById("batchModal").style.display = "flex";
+  document.getElementById("binStatus").innerHTML = "";
+}
+
+function loadAvailableBins() {
+  const warehouse = document.getElementById("batchWarehouse").value;
+  if (!warehouse) {
+    alert("الرجاء إدخال كود المستودع أولاً");
+    return;
+  }
+
+  document.getElementById("binStatus").innerHTML = "جاري جلب البن لوكيشنات...";
+  
+  fetch(`/grpo/get-bin-locations/?warehouse=${warehouse}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        availableBins = data.bins;
+        document.getElementById("binStatus").innerHTML = `تم جلب ${data.bins.length} بن لوكيشن`;
+        
+        // عرض البن لوكيشنات المتاحة
+        let binsInfo = "<div style='margin-top: 10px;'><strong>البن لوكيشنات المتاحة:</strong><br>";
+        data.bins.forEach(bin => {
+          binsInfo += `• ${bin.BinCode} (AbsEntry: ${bin.AbsEntry})<br>`;
+        });
+        binsInfo += "</div>";
+        document.getElementById("binStatus").innerHTML += binsInfo;
+      } else {
+        document.getElementById("binStatus").innerHTML = `خطأ: ${data.error}`;
+      }
+    })
+    .catch(err => {
+      document.getElementById("binStatus").innerHTML = `خطأ في الاتصال: ${err.message}`;
+    });
+}
+
+function addBinElement(binAbsEntry = 2, quantity = 0) {
+  const binsContainer = document.getElementById("binsContainer");
+  const binDiv = document.createElement("div");
+  binDiv.className = "bin-item";
+  binDiv.innerHTML = `
+    <label>Bin AbsEntry *</label>
+    <input type="number" class="binAbsEntry" placeholder="2" value="${binAbsEntry}">
+    <label>الكمية في هذا Bin *</label>
+    <input type="number" class="binQuantity" placeholder="الكمية" value="${quantity}" min="0.001" step="0.001">
+    <button type="button" onclick="removeBin(this)" style="background: #dc3545; padding: 3px 8px; margin-top: 5px;">حذف</button>
+  `;
+  binsContainer.appendChild(binDiv);
+}
+
+function addBin() {
+  addBinElement(2, 0);
+}
+
+function removeBin(button) {
+  button.parentElement.remove();
+}
+
+function closeBatchModal() {
+  document.getElementById("batchModal").style.display = "none";
+}
+
+function saveBatch() {
+  const batchNumber = document.getElementById("batchNumber").value;
+  const manufacturerSerial = document.getElementById("manufacturerSerial").value;
+  const internalSerial = document.getElementById("internalSerial").value;
+  const batchQuantity = parseFloat(document.getElementById("batchQuantity").value);
+  const batchWarehouse = document.getElementById("batchWarehouse").value;
+  const admissionDate = document.getElementById("admissionDate").value;
+  const expirationDate = document.getElementById("expirationDate").value;
+
+  if(!batchNumber || !batchQuantity || !batchWarehouse) {
+    alert("الرجاء إدخال الحقول الإلزامية: رقم الباتش، الكمية، المستودع");
+    return;
+  }
+
+  // جمع بيانات Bins
+  const binAbsEntries = document.getElementsByClassName('binAbsEntry');
+  const binQuantities = document.getElementsByClassName('binQuantity');
+  const binAllocations = [];
+  let totalBinQuantity = 0;
+
+  for (let i = 0; i < binAbsEntries.length; i++) {
+    const binAbsEntry = parseInt(binAbsEntries[i].value);
+    const binQuantity = parseFloat(binQuantities[i].value);
+    
+    if (!binAbsEntry || binQuantity <= 0) {
+      alert("الرجاء إدخال قيم صحيحة لجميع Bins");
+      return;
+    }
+    
+    binAllocations.push({
+      BinAbsEntry: binAbsEntry,
+      Quantity: binQuantity,
+      AllowNegativeQuantity: "tNO",
+      BaseLineNumber: currentLineIndex
+    });
+    
+    totalBinQuantity += binQuantity;
+  }
+
+  // التحقق من أن مجموع كميات Bins يساوي الكمية الإجمالية
+  if (Math.abs(totalBinQuantity - batchQuantity) > 0.001) {
+    alert(`مجموع كميات Bins (${totalBinQuantity}) لا يساوي الكمية الإجمالية (${batchQuantity})`);
+    return;
+  }
+
+  // تحديث بيانات الخط
+  lines[currentLineIndex].quantity = batchQuantity;
+  lines[currentLineIndex].warehouse = batchWarehouse;
+  lines[currentLineIndex].binAllocations = binAllocations;
+
+  // بناء هيكل الباتش مع SerialAndBatchNumbersBaseLine المطلوب
+  lines[currentLineIndex].batchNumbers = [{
+    BatchNumber: batchNumber,
+    ManufacturerSerialNumber: manufacturerSerial || batchNumber,
+    InternalSerialNumber: internalSerial || batchNumber,
+    Quantity: batchQuantity,
+    AddmisionDate: admissionDate ? admissionDate + "T00:00:00Z" : new Date().toISOString().split('T')[0] + "T00:00:00Z",
+    BaseLineNumber: currentLineIndex,
+    SerialAndBatchNumbersBaseLine: currentLineIndex  // هذا الحقل مطلوب
+  }];
+
+  if (expirationDate) {
+    lines[currentLineIndex].batchNumbers[0].ExpiryDate = expirationDate;
+  }
+
+  // تحديث العرض
+  document.getElementById(`batchInfo-${currentLineIndex}`).innerText = `باتش: ${batchNumber} | Bins: ${binAllocations.length}`;
+  
+  closeBatchModal();
+  alert("تم حفظ الباتش و Bins بنجاح");
+}
+
+function clearForm() {
+  document.getElementById("vendor").value = "";
+  document.getElementById("docDate").value = "";
+  document.getElementById("postingDate").value = "";
+  document.getElementById("dueDate").value = "";
+  lines = [];
+  renderLinesTable();
+  document.getElementById("resultDiv").innerHTML = "";
+}
+
+function submitGRPO() {
+  const vendor = document.getElementById("vendor").value;
+  const docDate = document.getElementById("docDate").value;
+  const postingDate = document.getElementById("postingDate").value;
+  const dueDate = document.getElementById("dueDate").value || docDate;
+
+  if(!vendor || !docDate || !postingDate) {
+    alert("الرجاء ملء الحقول الإلزامية: كود المورد، تاريخ المستند، تاريخ التسجيل");
+    return;
+  }
+
+  if(lines.length === 0) {
+    alert("الرجاء إضافة صنف واحد على الأقل");
+    return;
+  }
+
+  // بناء DocumentLines مع الهيكل الصحيح
+  const documentLines = lines.map((line, index) => {
+    if(!line.itemCode || !line.warehouse || line.quantity <= 0) {
+      throw new Error(`الرجاء إكمال بيانات الصنف في الصف ${index + 1}`);
+    }
+
+    if(line.batchNumbers.length === 0) {
+      throw new Error(`الرجاء إضافة باتش للصنف في الصف ${index + 1}`);
+    }
+
+    if(line.binAllocations.length === 0) {
+      throw new Error(`الرجاء إضافة Bins للصنف في الصف ${index + 1}`);
+    }
+
+    return {
+      LineNum: index,  // إضافة LineNum
+      ItemCode: line.itemCode,
+      Quantity: line.quantity,
+      WarehouseCode: line.warehouse,
+      UnitPrice: line.unitPrice,
+      BatchNumbers: line.batchNumbers.map(batch => ({
+        ...batch,
+        ItemCode: line.itemCode  // تأكد من وجود ItemCode في الباتش
+      })),
+      DocumentLinesBinAllocations: line.binAllocations.map(bin => ({
+        ...bin,
+        SerialAndBatchNumbersBaseLine: index  // إضافة هذا الحقل للـ Bins أيضاً
+      }))
+    };
+  });
+
+  const payload = {
+    CardCode: vendor,
+    DocDate: docDate,
+    DocDueDate: dueDate,
+    TaxDate: postingDate,
+    DocumentLines: documentLines
+  };
+
+  console.log("Payload GRPO:", JSON.stringify(payload, null, 2));
+
+  const resultDiv = document.getElementById("resultDiv");
+  resultDiv.className = "";
+  resultDiv.innerHTML = "جاري إنشاء GRPO...";
+
+  fetch("/grpo/post-grpo/", {
+    method: "POST",
+    headers: { 
+      "Content-Type": "application/json",
+      "X-CSRFToken": getCSRFToken() 
+    },
+    body: JSON.stringify(payload)
+  })
+  .then(response => response.text().then(text => {
+      console.log("Raw response text:", text);
+      try {
+        const data = JSON.parse(text);
+        return { ok: response.ok, status: response.status, data: data };
+      } catch (e) {
+        return { ok: response.ok, status: response.status, text: text };
+      }
+    }))
+  .then(result => {
+    if (!result.ok) {
+      throw new Error(result.data?.error || result.data?.details || result.text || `HTTP error! status: ${result.status}`);
+    }
+    
+    if (result.data && result.data.success) {
+      resultDiv.className = "success";
+      let successMessage = `<strong>تم إنشاء GRPO بنجاح!</strong><br>`;
+      if (result.data.data) {
+        successMessage += `رقم المستند: ${result.data.data.DocNum || result.data.data.DocEntry || 'N/A'}<br>`;
+        successMessage += `التاريخ: ${result.data.data.DocDate || docDate}<br>`;
+        successMessage += `المورد: ${result.data.data.CardName || vendor}`;
+      }
+      resultDiv.innerHTML = successMessage;
+    } else {
+      throw new Error(result.data?.error || "Unknown error occurred");
+    }
+  })
+  .catch(err => {
+    resultDiv.className = "error";
+    resultDiv.innerHTML = `<strong>خطأ:</strong> ${err.message}`;
+    console.error("Error:", err);
+  });
+}
+
+function getCSRFToken() {
+  const name = 'csrftoken';
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('docDate').value = today;
+  document.getElementById('postingDate').value = today;
+  document.getElementById('dueDate').value = today;
+  addLine();
+});
+</script>
+</body>
+</html>
