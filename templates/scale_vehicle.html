@@ -4,62 +4,56 @@
 {% block header_title %}الميزان | تسجيل أوزان العربيات{% endblock %}
 
 {% block content %}
-<style>
-    .vehicle-card { 
-        border: 1px solid #d1d5db; 
-        border-radius: 10px; 
-        padding: 15px; 
-        margin-bottom: 15px; 
-        display: flex; 
-        justify-content: space-between; 
-        flex-wrap: wrap; 
-        background: #f4f6f8;
-    }
-    .vehicle-info { display: flex; flex-direction: column; }
-    .vehicle-info span { margin: 2px 0; }
-    .vehicle-actions button, .vehicle-actions input[type=number] { 
-        background: #004aad; color: white; border: none; padding: 8px 12px; 
-        border-radius: 6px; cursor: pointer; margin-left: 5px; transition: 0.3s; 
-    }
-    .vehicle-actions button:hover { background: #003580; }
-    .vehicle-actions input[type=number] { background: #eef2f7; color: black; border: 1px solid #ccc; }
-    form { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-</style>
 
-<h2>العربيات على الميزان</h2>
+<div class="container">  <!-- إضافة container -->
+    <h2 class="text-center text-primary mb-4">العربيات على الميزان</h2>  <!-- إضافة كلاسات -->
 
-<div class="vehicles-list">
-    {% for record in scale_records %}
-    <div class="vehicle-card">
-        <div class="vehicle-info">
-            <span><strong>رقم العربية:</strong> {{ record.vehicle.vehicle_number }}</span>
-            <span><strong>السائق:</strong> {{ record.vehicle.driver_name|default:"بدون سائق" }}</span>
-            <span><strong>الوزن الأول:</strong> {{ record.first_weight|default:"---" }} كجم</span>
-            <span><strong>الوزن الثاني:</strong> {{ record.second_weight|default:"---" }} كجم</span>
-            <span><strong>صافي الوزن:</strong> {{ record.net_weight|default:"---" }} كجم</span>
+    <div class="vehicles-list">
+        {% for record in scale_records %}
+        <div class="card mb-3">  <!-- تغيير vehicle-card إلى card -->
+            <div class="card-body">  <!-- إضافة card-body -->
+                <div class="row">  <!-- إضافة row -->
+                    <div class="col-md-8">  <!-- إضافة column -->
+                        <div class="vehicle-info">
+                            <div class="mb-2"><strong>رقم العربية:</strong> {{ record.vehicle.vehicle_number }}</div>
+                            <div class="mb-2"><strong>السائق:</strong> {{ record.vehicle.driver_name|default:"بدون سائق" }}</div>
+                            <div class="mb-2"><strong>الوزن الأول:</strong> {{ record.first_weight|default:"---" }} كجم</div>
+                            <div class="mb-2"><strong>الوزن الثاني:</strong> {{ record.second_weight|default:"---" }} كجم</div>
+                            <div class="mb-2"><strong>صافي الوزن:</strong> {{ record.net_weight|default:"---" }} كجم</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">  <!-- إضافة column -->
+                        <div class="vehicle-actions">
+                            {% if record.is_draft %}
+                                <form method="post" action="{% url 'record_weight' record.id %}" class="mb-2">
+                                    {% csrf_token %}
+                                    {% if not record.first_weight %}
+                                        <input type="number" step="0.01" name="weight" placeholder="أدخل الوزن الأول" class="form-control mb-2" required>  <!-- إضافة classes -->
+                                        <button type="submit" class="btn btn-primary btn-block">حفظ الوزن الأول</button>  <!-- إضافة كلاسات -->
+                                    {% elif not record.second_weight %}
+                                        <input type="number" step="0.01" name="weight" placeholder="أدخل الوزن الثاني" class="form-control mb-2" required>  <!-- إضافة classes -->
+                                        <button type="submit" class="btn btn-success btn-block">حفظ الوزن الثاني</button>  <!-- إضافة كلاسات -->
+                                    {% endif %}
+                                </form>
+                            {% else %}
+                                <form method="post" action="{% url 'vehicle_exit' record.vehicle.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger btn-block">تسجيل خروج</button>  <!-- إضافة كلاسات -->
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="vehicle-actions">
-            {% if record.is_draft %}
-                <form method="post" action="{% url 'record_weight' record.id %}">
-                    {% csrf_token %}
-                    {% if not record.first_weight %}
-                        <input type="number" step="0.01" name="weight" placeholder="أدخل الوزن الأول" required>
-                        <button type="submit">حفظ الوزن الأول</button>
-                    {% elif not record.second_weight %}
-                        <input type="number" step="0.01" name="weight" placeholder="أدخل الوزن الثاني" required>
-                        <button type="submit">حفظ الوزن الثاني</button>
-                    {% endif %}
-                </form>
-            {% else %}
-                <form method="post" action="{% url 'vehicle_exit' record.vehicle.id %}">
-                    {% csrf_token %}
-                    <button type="submit">تسجيل خروج</button>
-                </form>
-            {% endif %}
-        </div>
+        {% empty %}
+            <div class="text-center py-4">  <!-- إضافة container للرسالة -->
+                <div class="text-muted">
+                    <i class="fa-solid fa-weight-scale fs-1 mb-2 d-block"></i>
+                    <p>لا توجد عربيات على الميزان حالياً.</p>
+                </div>
+            </div>
+        {% endfor %}
     </div>
-    {% empty %}
-        <p>لا توجد عربيات على الميزان حالياً.</p>
-    {% endfor %}
 </div>
 {% endblock %}

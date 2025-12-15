@@ -4,130 +4,134 @@
 {% block header_title %}إدارة العربيات{% endblock %}
 
 {% block content %}
-<style>
-.vehicle-card { 
-    border: 1px solid #d1d5db; border-radius: 10px; padding: 15px; margin-bottom: 15px; 
-    display: flex; justify-content: space-between; flex-wrap: wrap; background: #f4f6f8;
-}
-.vehicle-info { display: flex; flex-direction: column; }
-.vehicle-info span { margin: 2px 0; }
-.vehicle-actions button { 
-    background: #004aad; color: white; border: none; padding: 8px 12px; 
-    border-radius: 6px; cursor: pointer; margin-left: 5px; transition: 0.3s; 
-}
-.vehicle-actions button:hover { background: #003580; }
-.vehicle-actions button.exit-btn { background: #dc3545; }
-.vehicle-actions button.entry-btn { background: #28a745; }
-.vehicle-actions button:disabled { 
-    background: #6c757d; cursor: not-allowed; opacity: 0.6; 
-}
-#add-vehicle-form { display: none; margin-top: 20px; padding: 15px; border-radius: 10px; border: 1px solid #d1d5db; background: #eef2f7; }
 
-.alert {
-    padding: 10px 15px;
-    margin: 10px 0;
-    border-radius: 5px;
-    border: 1px solid transparent;
-}
-.alert-success {
-    color: #155724;
-    background-color: #d4edda;
-    border-color: #c3e6cb;
-}
-.alert-error {
-    color: #721c24;
-    background-color: #f8d7da;
-    border-color: #f5c6cb;
-}
-.completed-process {
-    background: #f8f9fa;
-    border: 1px solid #28a745;
-}
-</style>
+<div class="container">  <!-- إضافة container -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-    {% endfor %}
-{% endif %}
-
-<button id="show-add-form" class="button">➕ إضافة عربية جديدة + تسجيل دخول</button>
-<div id="add-vehicle-form">
-    <form method="post" action="{% url 'vehicles_list' %}">
-        {% csrf_token %}
-        <label>رقم العربية:</label><br>
-        <input type="text" name="vehicle_number" required><br><br>
-        <label>اسم السائق:</label><br>
-        <input type="text" name="driver_name"><br><br>
-        <label>نوع العربية:</label><br>
-        <select name="vehicle_type" required>
-            <option value="weighing">للتوزين</option>
-            <option value="visit">زيارة فقط</option>
-        </select><br><br>
-        <button type="submit">إضافة العربية + تسجيل دخول</button>
-    </form>
-</div>
-
-<h2>🔍 البحث عن عربية</h2>
-<form method="get" action="{% url 'vehicles_list' %}">
-    <input type="text" name="search" placeholder="رقم العربية" value="{{ search_query }}">
-    <button type="submit">بحث</button>
-</form>
-
-<h2>🚛 العربيات</h2>
-<div class="vehicles-list">
-    {% for v in vehicles %}
-    <div class="vehicle-card {% if v.movements.last and v.movements.last.exit_time %}completed-process{% endif %}">
-        <div class="vehicle-info">
-            <span><strong>رقم العربية:</strong> {{ v.vehicle_number }}</span>
-            <span><strong>السائق:</strong> {{ v.driver_name|default:"بدون سائق" }}</span>
-            <span><strong>النوع:</strong> {{ v.get_vehicle_type_display }}</span>
-            <span><strong>تاريخ الإضافة:</strong> {{ v.created_at|date:"Y-m-d H:i" }}</span>
-            
-            {% with v.movements.last as last_mov %}
-            {% if last_mov %}
-                <span><strong>وقت الدخول:</strong> {{ last_mov.entry_time|date:"Y-m-d H:i" }}</span>
-                <span><strong>وقت الخروج:</strong> {{ last_mov.exit_time|date:"Y-m-d H:i"|default:"لم يتم الخروج" }}</span>
-                <span><strong>الحالة:</strong> 
-                    {% if last_mov.exit_time %}
-                        <span style="color: #dc3545; font-weight: bold;">🟢 العملية منتهية</span>
-                    {% else %}
-                        <span style="color: #28a745; font-weight: bold;">🟡 العملية نشطة</span>
-                    {% endif %}
-                </span>
-            {% else %}
-                <span><strong>الحالة:</strong> <span style="color: #6c757d;">⚪ لم يتم التسجيل</span></span>
-            {% endif %}
-            {% endwith %}
-        </div>
-        <div class="vehicle-actions">
-            {% with v.movements.last as last_mov %}
-                {% if last_mov %}
-                    {% if last_mov.exit_time is None %}
-                        <!-- حالة: عملية نشطة - يمكن تسجيل خروج فقط -->
-                        <form action="{% url 'vehicle_exit' v.id %}" method="post" style="display:inline;">
-                            {% csrf_token %}
-                            <button type="submit" class="exit-btn">⏹️ تسجيل خروج</button>
-                        </form>
-                        <button class="entry-btn" disabled>❌ تسجيل دخول</button>
-                    {% else %}
-                        <!-- حالة: عملية منتهية - مفيش أي أزرار -->
-                        <span style="color: #dc3545; font-weight: bold;">✅ العملية منتهية</span>
-                    {% endif %}
-                {% else %}
-                    <!-- حالة: لم تسجل دخول أبداً - يمكن تسجيل دخول مرة واحدة فقط -->
-                    <form action="{% url 'vehicle_entry' v.id %}" method="post" style="display:inline;">
-                        {% csrf_token %}
-                        <button type="submit" class="entry-btn">▶️ تسجيل دخول</button>
-                    </form>
-                    <button class="exit-btn" disabled>⏹️ تسجيل خروج</button>
-                {% endif %}
-            {% endwith %}
-        </div>
+    <div class="management-header mb-4">  <!-- إضافة management-header -->
+        <button id="show-add-form" class="btn btn-success">  <!-- إضافة كلاسات -->
+            <i class="fa-solid fa-plus"></i> إضافة عربية جديدة + تسجيل دخول
+        </button>
     </div>
-    {% empty %}
-        <p>لا توجد عربيات حالياً</p>
-    {% endfor %}
+
+    <div id="add-vehicle-form" class="card p-4 mb-4" style="display:none;">  <!-- إضافة كلاسات -->
+        <h4 class="text-primary mb-3">إضافة عربية جديدة</h4>  <!-- إضافة عنوان -->
+        <form method="post" action="{% url 'vehicles_list' %}">
+            {% csrf_token %}
+            <div class="form-group">  <!-- إضافة form-group -->
+                <label class="form-label">رقم العربية:</label>  <!-- إضافة form-label -->
+                <input type="text" name="vehicle_number" class="form-control" required>  <!-- إضافة form-control -->
+            </div>
+            <div class="form-group">  <!-- إضافة form-group -->
+                <label class="form-label">اسم السائق:</label>  <!-- إضافة form-label -->
+                <input type="text" name="driver_name" class="form-control">  <!-- إضافة form-control -->
+            </div>
+            <div class="form-group">  <!-- إضافة form-group -->
+                <label class="form-label">نوع العربية:</label>  <!-- إضافة form-label -->
+                <select name="vehicle_type" class="form-control form-select" required>  <!-- إضافة classes -->
+                    <option value="weighing">للتوزين</option>
+                    <option value="visit">زيارة فقط</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">  <!-- إضافة كلاسات -->
+                <i class="fa-solid fa-save"></i> إضافة العربية + تسجيل دخول
+            </button>
+        </form>
+    </div>
+
+    <div class="search-box mb-4">  <!-- إضافة search-box -->
+        <h4 class="text-primary mb-3">🔍 البحث عن عربية</h4>  <!-- إضافة كلاسات -->
+        <form method="get" action="{% url 'vehicles_list' %}" class="d-flex gap-2">  <!-- إضافة كلاسات -->
+            <input type="text" name="search" placeholder="رقم العربية" value="{{ search_query }}" class="form-control">  <!-- إضافة form-control -->
+            <button type="submit" class="btn btn-primary">  <!-- إضافة كلاسات -->
+                <i class="fa-solid fa-search"></i> بحث
+            </button>
+        </form>
+    </div>
+
+    <h2 class="text-primary mb-4">🚛 العربيات</h2>  <!-- إضافة كلاسات -->
+
+    <div class="vehicles-list">
+        {% for v in vehicles %}
+        <div class="card mb-3 {% if v.movements.last and v.movements.last.exit_time %}border-success{% endif %}">  <!-- إضافة card -->
+            <div class="card-body">  <!-- إضافة card-body -->
+                <div class="row">  <!-- إضافة row -->
+                    <div class="col-md-8">  <!-- إضافة column -->
+                        <div class="vehicle-info">
+                            <div class="mb-2"><strong>رقم العربية:</strong> {{ v.vehicle_number }}</div>
+                            <div class="mb-2"><strong>السائق:</strong> {{ v.driver_name|default:"بدون سائق" }}</div>
+                            <div class="mb-2"><strong>النوع:</strong> {{ v.get_vehicle_type_display }}</div>
+                            <div class="mb-2"><strong>تاريخ الإضافة:</strong> {{ v.created_at|date:"Y-m-d H:i" }}</div>
+                            
+                            {% with v.movements.last as last_mov %}
+                            {% if last_mov %}
+                                <div class="mb-2"><strong>وقت الدخول:</strong> {{ last_mov.entry_time|date:"Y-m-d H:i" }}</div>
+                                <div class="mb-2"><strong>وقت الخروج:</strong> {{ last_mov.exit_time|date:"Y-m-d H:i"|default:"لم يتم الخروج" }}</div>
+                                <div class="mb-2"><strong>الحالة:</strong> 
+                                    {% if last_mov.exit_time %}
+                                        <span class="badge bg-success">🟢 العملية منتهية</span>  <!-- إضافة badge -->
+                                    {% else %}
+                                        <span class="badge bg-warning">🟡 العملية نشطة</span>  <!-- إضافة badge -->
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <div class="mb-2"><strong>الحالة:</strong> <span class="badge bg-secondary">⚪ لم يتم التسجيل</span></div>  <!-- إضافة badge -->
+                            {% endif %}
+                            {% endwith %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">  <!-- إضافة column -->
+                        <div class="vehicle-actions">
+                            {% with v.movements.last as last_mov %}
+                                {% if last_mov %}
+                                    {% if last_mov.exit_time is None %}
+                                        <!-- حالة: عملية نشطة - يمكن تسجيل خروج فقط -->
+                                        <form action="{% url 'vehicle_exit' v.id %}" method="post" class="mb-2">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-danger btn-block">  <!-- إضافة كلاسات -->
+                                                <i class="fa-solid fa-door-open"></i> تسجيل خروج
+                                            </button>
+                                        </form>
+                                        <button class="btn btn-secondary btn-block" disabled>  <!-- إضافة كلاسات -->
+                                            <i class="fa-solid fa-ban"></i> تسجيل دخول
+                                        </button>
+                                    {% else %}
+                                        <!-- حالة: عملية منتهية - مفيش أي أزرار -->
+                                        <span class="badge bg-success p-2">  <!-- إضافة badge -->
+                                            <i class="fa-solid fa-check"></i> العملية منتهية
+                                        </span>
+                                    {% endif %}
+                                {% else %}
+                                    <!-- حالة: لم تسجل دخول أبداً - يمكن تسجيل دخول مرة واحدة فقط -->
+                                    <form action="{% url 'vehicle_entry' v.id %}" method="post" class="mb-2">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-success btn-block">  <!-- إضافة كلاسات -->
+                                            <i class="fa-solid fa-door-closed"></i> تسجيل دخول
+                                        </button>
+                                    </form>
+                                    <button class="btn btn-secondary btn-block" disabled>  <!-- إضافة كلاسات -->
+                                        <i class="fa-solid fa-ban"></i> تسجيل خروج
+                                    </button>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <div class="text-center py-4">  <!-- إضافة container للرسالة -->
+                <div class="text-muted">
+                    <i class="fa-solid fa-truck fs-1 mb-2 d-block"></i>
+                    <p>لا توجد عربيات حالياً</p>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
 </div>
 
 <script>

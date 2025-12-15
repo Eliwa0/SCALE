@@ -1,0 +1,561 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}نظام الميزان - كارت الوزن النهائي{% endblock %}
+{% block header_title %}كارت الوزن النهائي{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- الكارت مصمم ليملأ تلت صفحة A4 فقط -->
+    <div class="card printable-card" id="scale-card">
+        <!-- الهيدر مع الشعار على الشمال -->
+        <div class="card-header text-center" style="background: #004aad; color: white; padding: 10px 8px;">
+            <div class="d-flex align-items-center justify-content-between" style="gap: 10px; margin-bottom: 5px;">
+                <!-- الشعار على الشمال -->
+                <div class="logo-container" style="width: 60px; height: 50px; flex-shrink: 0;">
+                    <img src="{% static 'images/egastgroup.png' %}" alt="شعار الشركة" 
+                         style="width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1);">
+                </div>
+                
+                <!-- معلومات الشركة في المنتصف -->
+                <div class="company-info text-center" style="flex: 1;">
+                    <h3 class="company-name text-white mb-1" style="font-size: 16px; margin: 0; font-weight: bold; line-height: 1.2;">
+                        الشركة المصرية للخدمات الزراعية (إيجاست)
+                    </h3>
+                    <h4 class="card-title text-white mb-1" style="font-size: 13px; margin: 0; font-weight: bold;">
+                        كارت الميزان النهائي
+                    </h4>
+                </div>
+                
+                <!-- مساحة فارغة على اليمين للتوازن -->
+                <div class="empty-space" style="width: 60px; height: 50px; flex-shrink: 0; visibility: hidden;">
+                    <!-- مساحة فارغة للتوازن -->
+                </div>
+            </div>
+            
+            <!-- معلومات الكارت -->
+            <div class="card-info" style="font-size: 10px; color: white; border-top: 1px solid rgba(255,255,255,0.3); padding-top: 3px;">
+                رقم: <strong>#{{ draft.id }}</strong> | التاريخ: <strong>{{ draft.created_at|date:"Y/m/d" }}</strong>
+            </div>
+        </div>
+        
+        <div class="card-body p-2">
+            <!-- معلومات مختصرة -->
+            <table width="100%" cellpadding="2" cellspacing="0" border="0" style="margin-bottom: 8px; font-size: 10px;">
+                <tr>
+                    <td width="50%" style="vertical-align: top; padding: 2px;">
+                        <div style="font-weight: bold; color: #000000; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 3px;">
+                            معلومات العربية:
+                        </div>
+                        <div style="color: #000000;"><strong>رقم:</strong> {{ draft.vehicle.vehicle_number }}</div>
+                        <div style="color: #000000;"><strong>السائق:</strong> {{ draft.vehicle.driver_name|default:"غير محدد" }}</div>
+                    </td>
+                    <td width="50%" style="vertical-align: top; padding: 2px;">
+                        <div style="font-weight: bold; color: #000000; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 3px;">
+                            معلومات الصنف والمورد:
+                        </div>
+                        <div style="color: #000000;"><strong>الصنف:</strong> {{ draft.item.name }}</div>
+                        <div style="color: #000000;"><strong>الكود:</strong> {{ draft.item.code }}</div>
+                        <!-- ✅ حقل المورد هنا -->
+                        <div style="color: #000000; margin-top: 3px;">
+                            <strong>المورد:</strong> 
+                            {% if draft.permit.supplier %}
+                                {{ draft.permit.supplier }}
+                            {% elif draft.supplier %}
+                                {{ draft.supplier }}
+                            {% else %}
+                                غير محدد
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- جدول الوزن المبسط -->
+            <table width="100%" cellpadding="3" cellspacing="0" border="1" style="border-collapse: collapse; margin-bottom: 8px; font-size: 10px; border: 1px solid #000000;">
+                <tr style="background: #004aad; color: white;">
+                    <th width="25%" style="padding: 5px; text-align: center; font-weight: bold; color: white;">المرحلة</th>
+                    <th width="25%" style="padding: 5px; text-align: center; font-weight: bold; color: white;">الإجمالي</th>
+                    <th width="25%" style="padding: 5px; text-align: center; font-weight: bold; color: white;">العبوات</th>
+                    <th width="25%" style="padding: 5px; text-align: center; font-weight: bold; color: white;">الصافي</th>
+                </tr>
+                <tr>
+                    <td style="padding: 5px; text-align: center; font-weight: bold; background: #f8f9fa; color: #000000;">الوزنة الأولى</td>
+                    <td style="padding: 5px; text-align: center; color: #000000; font-weight: bold;">{{ draft.weight_first|floatformat:2 }} كجم</td>
+                    <td style="padding: 5px; text-align: center; font-size: 9px;">
+                        <!-- الإضافات في الوزنة الأولى مع العملية الحسابية -->
+                        {% for draft_element in draft.draft_elements.all %}
+                            {% if draft_element.stage == 1 %}
+                                {% with action=draft_element.action_display %}
+                                    {% if action.0 == '➕ إضافة' %}
+                                        <div style="color: #000000; margin: 1px 0; font-weight: bold;">
+                                            +{{ draft_element.item_element.weight|floatformat:2 }} × {{ draft_element.count }} = {{ draft_element.total_weight|floatformat:2 }} كجم 
+                                            ({{ draft_element.item_element.name }})
+                                        </div>
+                                    {% elif action.0 == '➖ خصم' %}
+                                        <div style="color: #000000; margin: 1px 0; font-weight: bold;">
+                                            -{{ draft_element.item_element.weight|floatformat:2 }} × {{ draft_element.count }} = {{ draft_element.total_weight|floatformat:2 }} كجم 
+                                            ({{ draft_element.item_element.name }})
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+                            {% endif %}
+                        {% empty %}
+                            <!-- إذا لم يكن هناك عناصر DraftItemElement، استخدم الطريقة القديمة -->
+                            {% for el in draft.add_elements_first.all %}
+                                <div style="color: #000000; margin: 1px 0; font-weight: bold;">+{{ el.weight|floatformat:2 }} كجم ({{ el.name }})</div>
+                            {% endfor %}
+                            {% for el in draft.remove_elements_first.all %}
+                                <div style="color: #000000; margin: 1px 0; font-weight: bold;">-{{ el.weight|floatformat:2 }} كجم ({{ el.name }})</div>
+                            {% empty %}
+                                {% if not draft.add_elements_first.all %}
+                                    <span style="color: #000000; font-weight: bold;">-</span>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                    </td>
+                    <td style="padding: 5px; text-align: center; font-weight: bold; color: #000000;">
+                        {{ calculated_net_first|default:draft.weight_first|floatformat:2 }} كجم
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 5px; text-align: center; font-weight: bold; background: #f8f9fa; color: #000000;">الوزنة الثانية</td>
+                    <td style="padding: 5px; text-align: center; color: #000000; font-weight: bold;">{{ draft.weight_second|floatformat:2 }} كجم</td>
+                    <td style="padding: 5px; text-align: center; font-size: 9px;">
+                        <!-- الإضافات في الوزنة الثانية مع العملية الحسابية -->
+                        {% for draft_element in draft.draft_elements.all %}
+                            {% if draft_element.stage == 2 %}
+                                {% with action=draft_element.action_display %}
+                                    {% if action.0 == '➕ إضافة' %}
+                                        <div style="color: #000000; margin: 1px 0; font-weight: bold;">
+                                            +{{ draft_element.item_element.weight|floatformat:2 }} × {{ draft_element.count }} = {{ draft_element.total_weight|floatformat:2 }} كجم 
+                                            ({{ draft_element.item_element.name }})
+                                        </div>
+                                    {% elif action.0 == '➖ خصم' %}
+                                        <div style="color: #000000; margin: 1px 0; font-weight: bold;">
+                                            -{{ draft_element.item_element.weight|floatformat:2 }} × {{ draft_element.count }} = {{ draft_element.total_weight|floatformat:2 }} كجم 
+                                            ({{ draft_element.item_element.name }})
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+                            {% endif %}
+                        {% empty %}
+                            <!-- إذا لم يكن هناك عناصر DraftItemElement، استخدم الطريقة القديمة -->
+                            {% for el in draft.add_elements_second.all %}
+                                <div style="color: #000000; margin: 1px 0; font-weight: bold;">+{{ el.weight|floatformat:2 }} كجم ({{ el.name }})</div>
+                            {% endfor %}
+                            {% for el in draft.remove_elements_second.all %}
+                                <div style="color: #000000; margin: 1px 0; font-weight: bold;">-{{ el.weight|floatformat:2 }} كجم ({{ el.name }})</div>
+                            {% empty %}
+                                {% if not draft.add_elements_second.all %}
+                                    <span style="color: #000000; font-weight: bold;">-</span>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                    </td>
+                    <td style="padding: 5px; text-align: center; font-weight: bold; color: #000000;">
+                        {{ calculated_net_second|default:draft.weight_second|floatformat:2 }} كجم
+                    </td>
+                </tr>
+            </table>
+
+            <!-- الوزن النهائي بارز -->
+            <div style="text-align: center; padding: 8px; background: #d4edda; border: 2px solid #000000; border-radius: 4px; margin-bottom: 8px;">
+                <div style="font-weight: bold; color: #000000; font-size: 11px; margin-bottom: 3px;">الوزن الصافي النهائي</div>
+                <div style="font-weight: bold; color: #000000; font-size: 18px; margin: 3px 0;">
+                    {{ calculated_net_final|default:draft.net_weight_final|floatformat:2 }} كيلوجرام
+                </div>
+            </div>
+
+            <!-- التوقيعات -->
+            <table width="100%" cellpadding="2" cellspacing="0" border="0" style="margin-top: 10px; font-size: 9px; border-top: 1px solid #000000; padding-top: 8px;">
+                <tr>
+                    <td width="33%" style="text-align: center; padding-top: 10px;">
+                        <div style="border-top: 1px solid #000000; width: 70px; margin: 0 auto; padding-top: 5px;"></div>
+                        <div style="margin-top: 2px; font-weight: bold; color: #000000;">توقيع السائق</div>
+                    </td>
+                    <td width="34%" style="text-align: center; padding-top: 10px;">
+                        <div style="border-top: 1px solid #000000; width: 70px; margin: 0 auto; padding-top: 5px;"></div>
+                        <div style="margin-top: 2px; font-weight: bold; color: #000000;">مسئول الميزان</div>
+                    </td>
+                    <td width="33%" style="text-align: center; padding-top: 10px;">
+                        <div style="border-top: 1px solid #000000; width: 70px; margin: 0 auto; padding-top: 5px;"></div>
+                        <div style="margin-top: 2px; font-weight: bold; color: #000000;">ختم الشركة</div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        
+        <!-- الفوتر -->
+        <div class="card-footer text-center" style="padding: 5px; font-size: 8px; color: #000000; border-top: 1px solid #000000; font-weight: bold;">
+            <div style="font-weight: bold;">{{ draft.created_at|date:"Y/m/d h:i A" }}</div>
+        </div>
+    </div>
+
+    <!-- أزرار التحكم -->
+    <div class="action-buttons d-print-none mt-4">
+        <div class="text-center">
+            <button onclick="printScaleCard()" class="btn btn-primary btn-lg">
+                🖨️ طباعة الكارت
+            </button>
+        </div>
+        
+        <div class="d-flex justify-content-center gap-3 flex-wrap mt-3">
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">
+                    ✅ إغلاق والعودة
+                </button>
+            </form>
+            
+            {% if not draft.grpo_created %}
+            <a href="{% url 'grpo_page' draft.id %}" class="btn btn-warning">
+                📄 إنشاء GRPO
+            </a>
+            {% else %}
+            <span class="btn btn-outline-success">
+                ✅ تم إنشاء GRPO
+            </span>
+            {% endif %}
+            
+            <a href="{% url 'drafts_page' %}" class="btn btn-secondary">
+                📋 قائمة المسودات
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+/* ===== أنماط للطباعة بحجم تلت A4 ===== */
+@media print {
+    /* إخفاء كل شيء ما عدا الكارت */
+    body * {
+        visibility: hidden !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    
+    /* إظهار الكارت فقط */
+    #scale-card,
+    #scale-card * {
+        visibility: visible !important;
+    }
+    
+    /* تثبيت الكارت في أعلى الصفحة */
+    #scale-card {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 210mm !important; /* عرض A4 */
+        height: 99mm !important; /* تلت ارتفاع A4 (297 ÷ 3) */
+        margin: 0 !important;
+        padding: 8mm 5mm !important;
+        border: 1px solid #000 !important;
+        box-shadow: none !important;
+        background: white !important;
+        box-sizing: border-box !important;
+        font-family: 'Cairo', 'Arial', sans-serif !important;
+        color: #000000 !important;
+    }
+    
+    /* تحسين الهيدر للطباعة - خلفية بيضاء */
+    .card-header {
+        background: white !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        padding: 6px 5px !important;
+        border: 2px solid #000000 !important;
+        border-bottom: 2px solid #000000 !important;
+    }
+    
+    /* جعل الشعار أسود في الطباعة */
+    .card-header img {
+        filter: brightness(0) !important;
+        -webkit-filter: brightness(0) !important;
+    }
+    
+    /* جعل النصوص في الهيدر سوداء */
+    .card-header * {
+        color: #000000 !important;
+    }
+    
+    /* جعل كل الخطوط سوداء في باقي الكارت */
+    .card-body *,
+    .card-footer * {
+        color: #000000 !important;
+        font-weight: bold !important;
+    }
+    
+    .company-name {
+        font-size: 16px !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        color: #000000 !important;
+    }
+    
+    .card-title {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        color: #000000 !important;
+    }
+    
+    /* إزالة الألوان من الجداول */
+    table tr {
+        background: white !important;
+    }
+    
+    table th {
+        background: white !important;
+        color: #000000 !important;
+        border: 1px solid #000000 !important;
+    }
+    
+    /* إزالة لون الخلفية من الوزن النهائي */
+    .card-body > div[style*="background: #d4edda"] {
+        background: white !important;
+        border: 2px solid #000000 !important;
+    }
+    
+    /* تحسين الجداول */
+    table {
+        border-collapse: collapse !important;
+        border: 1px solid #000000 !important;
+    }
+    
+    table td, table th {
+        border: 1px solid #000000 !important;
+        padding: 4px !important;
+        font-size: 9px !important;
+        color: #000000 !important;
+    }
+    
+    /* تحسين الوزن النهائي */
+    .printable-card {
+        font-size: 10px !important;
+        color: #000000 !important;
+    }
+    
+    /* إخفاء أزرار التحكم */
+    .action-buttons {
+        display: none !important;
+    }
+    
+    /* التأكد من أن الخلفية بيضاء */
+    #scale-card,
+    .card-body,
+    .card-footer,
+    .card-body table tr,
+    .card-body > div {
+        background-color: white !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    
+    /* جعل كل النصوص عريضة وسوداء */
+    strong, b, .card-body div, .card-body td, .card-header div {
+        font-weight: 700 !important;
+        color: #000000 !important;
+    }
+    
+    /* إزالة أي هوامش إضافية */
+    @page {
+        margin: 0 !important;
+        size: A4 portrait !important;
+    }
+    
+    /* تحسين حجم الشعار في الطباعة */
+    .logo-container {
+        width: 60px !important;
+        height: 50px !important;
+    }
+    
+    /* جعل نص الفوتر سوداء */
+    .card-footer {
+        color: #000000 !important;
+    }
+    
+    /* جعل الحدود في التوقيعات سوداء */
+    table[style*="border-top: 1px solid"] tr td div[style*="border-top"] {
+        border-top: 1px solid #000000 !important;
+    }
+}
+
+/* ===== تصميم الشاشة ===== */
+@media screen {
+    .printable-card {
+        width: 210mm;
+        height: 99mm;
+        margin: 20px auto;
+        border: 2px solid #000000;
+        background: white;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border-radius: 6px;
+        font-size: 11px;
+        font-family: 'Cairo', 'Segoe UI', Arial, sans-serif;
+        color: #000000;
+    }
+    
+    body {
+        background: #f8f9fa;
+    }
+    
+    /* تحسين الشعار للعرض على الشاشة */
+    .card-header .logo-container {
+        width: 60px;
+        height: 50px;
+    }
+    
+    .card-header .logo-container img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+/* ===== التصميم الأساسي ===== */
+.printable-card {
+    font-family: 'Cairo', 'Segoe UI', Arial, sans-serif;
+    background: white;
+    color: #000000 !important;
+    direction: rtl;
+}
+
+/* تحسين الجداول للعرض */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    border-color: #000000 !important;
+}
+
+table td {
+    padding: 4px;
+    vertical-align: top;
+    color: #000000 !important;
+    font-weight: 600;
+}
+
+/* تحسين الخطوط */
+.company-name {
+    font-size: 16px;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.card-title {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+/* جعل كل النصوص عريضة */
+.card-body div,
+.card-body span,
+.card-body td {
+    font-weight: 600 !important;
+    color: #000000 !important;
+}
+
+/* تصميم متجاوب للشاشة */
+@media (max-width: 768px) {
+    .printable-card {
+        width: 95%;
+        height: auto;
+        min-height: 99mm;
+        margin: 10px auto;
+    }
+    
+    .action-buttons .btn-lg {
+        font-size: 14px;
+        padding: 8px 16px;
+    }
+    
+    /* تعديل الشعار للشاشات الصغيرة */
+    .card-header .logo-container {
+        width: 40px;
+        height: 35px;
+    }
+    
+    .company-name {
+        font-size: 14px;
+    }
+    
+    .card-title {
+        font-size: 11px;
+    }
+}
+
+/* تحسين الأزرار */
+.action-buttons {
+    margin-top: 20px;
+}
+
+.btn {
+    font-family: 'Cairo', sans-serif;
+    font-weight: 600;
+}
+
+/* جعل العناوين أكثر وضوحاً */
+.card-header h3,
+.card-header h4 {
+    color: black !important;
+}
+
+.card-body strong {
+    color: #000000 !important;
+    font-weight: 700 !important;
+}
+
+/* تصميم الهيدر مع الشعار */
+.card-header {
+    background: #004aad;
+    color: white;
+    padding: 8px;
+}
+
+.card-header .d-flex {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.card-header .company-info {
+    flex: 1;
+    text-align: center;
+}
+
+/* تحسين مظهر الشعار */
+.logo-container img {
+    filter: brightness(0) invert(1);
+}
+
+/* حالة خاصة إذا كان الشعار يحتوي على خلفية */
+@media screen {
+    .card-header .logo-container img {
+        filter: brightness(0) invert(1);
+        background: transparent;
+    }
+}
+</style>
+
+<script>
+// دالة طباعة الكارت في نفس الصفحة
+function printScaleCard() {
+    // إخفاء أزرار التحكم قبل الطباعة
+    document.querySelector('.action-buttons').style.display = 'none';
+    
+    // تفعيل الطباعة
+    window.print();
+    
+    // إعادة أزرار التحكم بعد الطباعة
+    setTimeout(() => {
+        document.querySelector('.action-buttons').style.display = 'block';
+    }, 100);
+}
+
+// عند submit الفورم
+document.querySelector('form')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    this.submit();
+});
+</script>
+{% endblock %}

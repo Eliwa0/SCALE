@@ -4,72 +4,41 @@
 {% block header_title %}إدارة العربيات{% endblock %}
 
 {% block content %}
-<style>
-ul {
-    list-style: none;
-    padding: 0;
-}
 
-li {
-    padding: 12px;
-    margin-bottom: 10px;
-    background: #f0f4f8;
-    border-radius: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-}
+<div class="container">  <!-- إضافة container -->
+    <h2 class="text-primary mb-3">العربيات للتوزين</h2>  <!-- إضافة كلاسات -->
+    <ul class="list">  <!-- إضافة class list -->
+    {% for v in vehicles_weighing %}
+        <li class="list-item d-flex justify-content-between align-items-center flex-wrap">  <!-- إضافة كلاسات -->
+            <span class="flex-grow-1">  <!-- إضافة كلاس -->
+                {{ v.vehicle_number }} | السائق: {{ v.driver_name }} |
+                دخول: {{ v.last_entry_time|default:"لم يتم الدخول" }} |
+                خروج: {{ v.last_exit_time|default:"لم يتم الخروج" }}
+            </span>
+            <form action="{% url 'vehicle_exit' v.id %}" method="post" class="mb-0">  <!-- إضافة كلاسات -->
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">تسجيل خروج</button>  <!-- إضافة كلاسات -->
+            </form>
+        </li>
+    {% empty %}
+        <li class="list-item text-muted">لا توجد عربيات للتوزين حالياً</li>  <!-- إضافة كلاسات -->
+    {% endfor %}
+    </ul>
 
-button {
-    background: #004aad;
-    color: white;
-    border: none;
-    padding: 6px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: 0.3s;
-}
+    <h2 class="text-primary mt-4 mb-3">العربيات للزيارة فقط</h2>  <!-- إضافة كلاسات -->
+    <ul class="list">  <!-- إضافة class list -->
+    {% for v in vehicles_visit %}
+        <li class="list-item">  <!-- إضافة class list-item -->
+            {{ v.vehicle_number }} | السائق: {{ v.driver_name }}
+        </li>
+    {% empty %}
+        <li class="list-item text-muted">لا توجد عربيات للزيارة حالياً</li>  <!-- إضافة كلاسات -->
+    {% endfor %}
+    </ul>
 
-button:hover {
-    background: #003580;
-}
+    <div class="mt-4">  <!-- إضافة container للزر -->
+        <a href="{% url 'add_vehicle' %}" class="btn btn-primary">إضافة عربية جديدة</a>  <!-- إضافة كلاسات -->
+    </div>
+</div>
 
-h2 {
-    margin-top: 25px;
-    color: #004aad;
-}
-</style>
-
-<h2>العربيات للتوزين</h2>
-<ul>
-{% for v in vehicles_weighing %}
-    <li>
-        <span>
-            {{ v.vehicle_number }} | السائق: {{ v.driver_name }} |
-            دخول: {{ v.last_entry_time|default:"لم يتم الدخول" }} |
-            خروج: {{ v.last_exit_time|default:"لم يتم الخروج" }}
-        </span>
-        <form action="{% url 'vehicle_exit' v.id %}" method="post" style="display:inline;">
-            {% csrf_token %}
-            <button type="submit">تسجيل خروج</button>
-        </form>
-    </li>
-{% empty %}
-    <li>لا توجد عربيات للتوزين حالياً</li>
-{% endfor %}
-</ul>
-
-<h2>العربيات للزيارة فقط</h2>
-<ul>
-{% for v in vehicles_visit %}
-    <li>
-        {{ v.vehicle_number }} | السائق: {{ v.driver_name }}
-    </li>
-{% empty %}
-    <li>لا توجد عربيات للزيارة حالياً</li>
-{% endfor %}
-</ul>
-
-<a href="{% url 'add_vehicle' %}" class="button">إضافة عربية جديدة</a>
 {% endblock %}

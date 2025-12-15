@@ -1,230 +1,252 @@
-<!DOCTYPE html>
-<html lang="ar">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الميزان - الوزنتين</title>
-<style>
-body { font-family: "Cairo", Arial, sans-serif; background: #f5f6fa; margin: 0; direction: rtl; }
-header { background: #004aad; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
-header h1 { margin: 0; font-size: 20px; flex: 1 1 100%; text-align:center; }
-header .actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-header .actions a, header .actions button { background:#0056d6; color:white; text-decoration:none; padding:8px 14px; border-radius:6px; border:none; cursor:pointer; font-size:14px; }
-header .actions a:hover, header .actions button:hover { background:#003f9e; }
-header .actions button { background:#c0392b; }
-.container { max-width:1000px; margin:20px auto; background:white; padding:20px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); display:flex; flex-direction:column; gap:20px; }
-h2 { text-align:center; color:#004aad; margin-bottom:15px; }
-label { font-weight:bold; margin-bottom:5px; display:block; }
-select, input { width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; font-size:14px; box-sizing:border-box; margin-bottom:10px; }
-select:focus, input:focus { outline:none; border-color:#004aad; box-shadow:0 0 4px rgba(0,74,173,0.4); }
-.flex-row { display:flex; gap:20px; flex-wrap:wrap; }
-.flex-column { flex:1; display:flex; flex-direction:column; }
-table { width:100%; border-collapse: collapse; margin-top:10px; }
-th, td { border:1px solid #ddd; padding:8px; text-align:center; }
-th { background:#f1f1f1; color:#333; }
-tr:nth-child(even) { background:#fafafa; }
-.net-weight { text-align:center; font-size:16px; font-weight:bold; color:#004aad; margin-top:5px; }
-.button { display:block; width:100%; background:#004aad; color:white; border:none; border-radius:8px; padding:12px; cursor:pointer; font-size:16px; margin-top:10px; }
-.button:hover { background:#003580; }
-.error { color:#c0392b; background:#fceaea; padding:8px; border-radius:6px; margin-top:10px; text-align:center; }
-.success { color:#27ae60; background:#eafaf1; padding:8px; border-radius:6px; margin-top:10px; text-align:center; }
-.small-note { font-size:13px; color:#666; margin-top:6px; }
-.info-box { background:#e8f4fd; padding:10px; border-radius:6px; margin-bottom:15px; border-right:4px solid #004aad; }
-.readonly-field { background:#f5f5f5; padding:10px; border-radius:6px; border:1px solid #ddd; }
-.scale-control { background:#e8f4fd; padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid #004aad; }
-.scale-status { display:inline-block; padding:4px 8px; border-radius:4px; font-size:12px; margin-right:10px; }
-.scale-connected { background:#27ae60; color:white; }
-.scale-disconnected { background:#e74c3c; color:white; }
-.auto-update-active { background:#3498db; color:white; }
-@media (max-width:900px) { .flex-row { flex-direction:column; } }
-</style>
-</head>
-<body>
+{% extends "base.html" %}
+{% load static %}
 
-<header>
-<h1>نظام الميزان</h1>
-<div class="actions">
-<a href="{% url 'dashboard' %}">🏠 الرئيسية</a>
-<a href="{% url 'drafts_page' %}">📋 المسودات</a>
-<form action="{% url 'logout' %}" method="post" style="display:inline;">
-{% csrf_token %}
-<button type="submit">🚪 خروج</button>
-</form>
-</div>
-</header>
+{% block title %}نظام الميزان - الوزنتين{% endblock %}
+{% block header_title %}تسجيل الوزنتين{% endblock %}
+
+{% block content %}
 
 <div class="container">
-<h2>تسجيل الوزنتين</h2>
+    <h2 class="text-center text-primary mb-4">تسجيل الوزنتين</h2>
 
-<!-- قسم التحكم بالميزان -->
-<div class="scale-control">
-    <h3>⚖️ التحكم بالميزان</h3>
-    <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div>
-            <span class="scale-status" id="scale-status">🔴 جاري الفحص...</span>
-            <strong>حالة الميزان:</strong>
-            <span id="scale-status-text">جاري التحقق من الاتصال</span>
+    <!-- قسم التحكم بالميزان -->
+    <div class="scale-control">
+        <h3 class="text-primary">⚖️ التحكم بالميزان</h3>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div>
+                <span class="scale-status" id="scale-status">🔴 جاري الفحص...</span>
+                <strong>حالة الميزان:</strong>
+                <span id="scale-status-text">جاري التحقق من الاتصال</span>
+            </div>
+            <div>
+                <strong>الوزن الحالي:</strong>
+                <span id="current-scale-weight">0.00</span> kg
+            </div>
+            <button type="button" onclick="readScaleNow()" class="btn btn-success btn-sm">
+                📥 قراءة الوزن الآن
+            </button>
+            <button type="button" onclick="toggleAutoUpdate()" class="btn btn-info btn-sm">
+                🔄 التحديث التلقائي: <span id="auto-update-status">تشغيل</span>
+            </button>
         </div>
-        <div>
-            <strong>الوزن الحالي:</strong>
-            <span id="current-scale-weight">0.00</span> kg
+        <div class="text-muted small mt-2">
+            ✅ التحديث التلقائي يعمل كل 3 ثواني | يمكنك إدخال الوزن يدويًا في أي وقت
         </div>
-        <button type="button" onclick="readScaleNow()" style="background:#27ae60; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer;">
-            📥 قراءة الوزن الآن
-        </button>
-        <button type="button" onclick="toggleAutoUpdate()" style="background:#3498db; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer;">
-            🔄 التحديث التلقائي: <span id="auto-update-status">تشغيل</span>
-        </button>
     </div>
-    <div class="small-note">
-        ✅ التحديث التلقائي يعمل كل 3 ثواني | يمكنك إدخال الوزن يدويًا في أي وقت
+
+    {% if draft and draft.weight_first %}
+    <div class="alert alert-info">
+        <strong>استكمال الوزنة الثانية:</strong> المسودة #{{ draft.id }} - العربية {{ draft.vehicle.vehicle_number }} - الصنف {{ draft.item.name }}
     </div>
-</div>
-
-{% if draft and draft.weight_first %}
-<div class="info-box">
-    <strong>استكمال الوزنة الثانية:</strong> المسودة #{{ draft.id }} - العربية {{ draft.vehicle.vehicle_number }} - الصنف {{ draft.item.name }}
-</div>
-{% endif %}
-
-<form method="post" id="scale-form">
-{% csrf_token %}
-{% if error %}<div class="error">{{ error }}</div>{% endif %}
-{% if messages %}
-    {% for message in messages %}
-        <div class="success">{{ message }}</div>
-    {% endfor %}
-{% endif %}
-
-<div class="flex-row">
-<div class="flex-column">
-<label>اختر العربية:</label>
-<select id="vehicle-select" name="vehicle" required {% if draft and draft.weight_first %}disabled{% endif %}>
-<option value="">-- اختر عربية --</option>
-{% for v in vehicles %}
-<option value="{{ v.id }}" {% if draft.vehicle_id == v.id %}selected{% endif %}>{{ v.vehicle_number }} - {{ v.driver_name|default:"بدون سائق" }}</option>
-{% endfor %}
-</select>
-
-<label>اختر الصنف:</label>
-<select id="item-select" name="item" required {% if draft and draft.weight_first %}disabled{% endif %}>
-<option value="">-- اختر صنف --</option>
-{% for item in items %}
-<option value="{{ item.id }}" {% if draft.item_id == item.id %}selected{% endif %}>{{ item.name }} ({{ item.code }})</option>
-{% endfor %}
-</select>
-</div>
-
-<div class="flex-column">
-<h3>الوزنة الأولى</h3>
-<label>الوزن (kg):</label>
-<input type="number" step="0.01" id="weight-input-1" name="weight_first"
-value="{% if draft and draft.weight_first %}{{ draft.weight_first }}{% else %}{{ latest_weight }}{% endif %}" 
-{% if draft and draft.weight_first %}readonly{% endif %}>
-<div class="small-note">
-    {% if draft and draft.weight_first %}
-        ✅ الوزنة الأولى مسجلة
-    {% else %}
-        الوزنة الأولى بعد الحفظ لا يمكن تعديلها.
     {% endif %}
-</div>
 
-<h3>الوزنة الثانية</h3>
-<label>الوزن (kg):</label>
-<input type="number" step="0.01" id="weight-input-2" name="weight_second"
-value="{{ draft.weight_second|default:'' }}" {% if not draft.weight_first %}disabled{% endif %}>
-<div class="small-note">
-    {% if draft and draft.weight_first %}
-        ⚠️ أدخل الوزن للوزنة الثانية لحساب الصافي النهائي
-    {% else %}
-        الوزنة الثانية لحساب الوزن الصافي النهائي.
+    <form method="post" id="scale-form" class="card p-4">
+    {% csrf_token %}
+    
+    <!-- Hidden fields لإرسال بيانات العناصر -->
+    <input type="hidden" id="add_elements_first_data" name="add_elements_first_data">
+    <input type="hidden" id="remove_elements_first_data" name="remove_elements_first_data">
+    <input type="hidden" id="add_elements_second_data" name="add_elements_second_data">
+    <input type="hidden" id="remove_elements_second_data" name="remove_elements_second_data">
+    
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-success">{{ message }}</div>
+        {% endfor %}
     {% endif %}
-</div>
-</div>
-</div>
 
-<div class="flex-row" style="gap:30px;">
-<div class="flex-column">
-<h3>عناصر الوزنة الأولى</h3>
-<table>
-<thead><tr><th>اسم العنصر</th><th>العدد</th><th>وزن الوحدة</th><th>تعديل</th></tr></thead>
-<tbody id="elements-table-1">
-{% if draft and draft.weight_first %}
-    {% for element in draft.add_elements_first.all %}
-    <tr>
-        <td>{{ element.name }}</td>
-        <td>1</td>
-        <td>{{ element.weight }}</td>
-        <td>➕ إضافة</td>
-    </tr>
-    {% endfor %}
-    {% for element in draft.remove_elements_first.all %}
-    <tr>
-        <td>{{ element.name }}</td>
-        <td>1</td>
-        <td>{{ element.weight }}</td>
-        <td>➖ خصم</td>
-    </tr>
-    {% endfor %}
-{% endif %}
-</tbody>
-</table>
-<div class="net-weight">
-    الوزن الصافي للوزنة الأولى: 
-    <span id="net-weight-1">
+    <div class="weight-inputs">
+    <div class="weight-section">
+        <!-- ✅ حقل المورد أولاً -->
+        <div class="form-group">
+            <label class="form-label">المورد <span class="text-danger">*</span></label>
+            <input type="text" id="supplier-input" name="supplier" class="form-control"
+                   placeholder="اسم المورد" 
+                   value="{{ draft.supplier|default:'' }}"
+                   {% if draft and draft.weight_first %}readonly{% endif %}
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">اختر العربية:</label>
+            <select id="vehicle-select" name="vehicle" class="form-control form-select" required {% if draft and draft.weight_first %}disabled{% endif %}>
+                <option value="">-- اختر عربية --</option>
+                {% for v in vehicles %}
+                <option value="{{ v.id }}" {% if draft.vehicle_id == v.id %}selected{% endif %}>{{ v.vehicle_number }} - {{ v.driver_name|default:"بدون سائق" }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">اختر الصنف:</label>
+            <select id="item-select" name="item" class="form-control form-select" required {% if draft and draft.weight_first %}disabled{% endif %}>
+                <option value="">-- اختر صنف --</option>
+                {% for item in items %}
+                <option value="{{ item.id }}" {% if draft.item_id == item.id %}selected{% endif %}>{{ item.name }} ({{ item.code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="weight-section">
+    <h3 class="text-primary">الوزنة الأولى</h3>
+    <div class="form-group">
+    <label class="form-label">الوزن (kg):</label>
+    <input type="number" step="0.01" id="weight-input-1" name="weight_first" class="form-control"
+    value="{% if draft and draft.weight_first %}{{ draft.weight_first }}{% else %}{{ latest_weight }}{% endif %}" 
+    {% if draft and draft.weight_first %}readonly{% endif %}>
+    </div>
+    <div class="text-muted small">
         {% if draft and draft.weight_first %}
-            {{ draft.calculated_net_weight_first|default:draft.weight_first }}
+            ✅ الوزنة الأولى مسجلة - الصافي: {{ draft.calculated_net_weight_first|default:draft.weight_first }} kg
+        {% else %}
+            الوزنة الأولى بعد الحفظ لا يمكن تعديلها.
+        {% endif %}
+    </div>
+
+    <h3 class="text-primary mt-3">الوزنة الثانية</h3>
+    <div class="form-group">
+    <label class="form-label">الوزن (kg):</label>
+    <input type="number" step="0.01" id="weight-input-2" name="weight_second" class="form-control"
+    value="{{ draft.weight_second|default:'' }}" {% if not draft.weight_first %}disabled{% endif %}>
+    </div>
+    <div class="text-muted small">
+        {% if draft and draft.weight_first %}
+            ⚠️ أدخل الوزن للوزنة الثانية لحساب الصافي النهائي
+            {% if draft.weight_second %}
+                - الصافي: {{ draft.calculated_net_weight_second|default:draft.weight_second }} kg
+            {% endif %}
+        {% else %}
+            الوزنة الثانية لحساب الوزن الصافي النهائي.
+        {% endif %}
+    </div>
+    </div>
+    </div>
+
+    <div class="weight-inputs mt-4">
+    <div class="weight-section">
+    <h3 class="text-primary">عناصر الوزنة الأولى</h3>
+    <div class="table-responsive">
+    <table class="table">
+    <thead><tr><th>اسم العنصر</th><th>العدد</th><th>وزن الوحدة</th><th>تعديل</th></tr></thead>
+    <tbody id="elements-table-1">
+    {% if draft and draft.weight_first %}
+        <!-- عرض العناصر المحفوظة من DraftItemElement -->
+        {% for draft_element in draft_elements_first %}
+        <tr>
+            <td>{{ draft_element.item_element.name }}</td>
+            <td>{{ draft_element.count }}</td>
+            <td>{{ draft_element.item_element.weight }}</td>
+            <td>
+                {% if draft.add_elements_first.all %}
+                    {% for element in draft.add_elements_first.all %}
+                        {% if element.id == draft_element.item_element.id %}
+                            <span class="badge bg-success">➕ إضافة</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+                
+                {% if draft.remove_elements_first.all %}
+                    {% for element in draft.remove_elements_first.all %}
+                        {% if element.id == draft_element.item_element.id %}
+                            <span class="badge bg-danger">➖ خصم</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="4" class="text-muted text-center">لا توجد عناصر للوزنة الأولى</td>
+        </tr>
+        {% endfor %}
+    {% endif %}
+    </tbody>
+    </table>
+    </div>
+    <div class="net-weight-display">
+        الوزن الصافي للوزنة الأولى: 
+        <span id="net-weight-1">
+            {% if draft and draft.weight_first %}
+                {{ draft.calculated_net_weight_first|default:draft.weight_first }}
+            {% else %}
+                0.00
+            {% endif %}
+        </span> kg
+    </div>
+    </div>
+
+    <div class="weight-section">
+    <h3 class="text-primary">عناصر الوزنة الثانية</h3>
+    <div class="table-responsive">
+    <table class="table">
+    <thead><tr><th>اسم العنصر</th><th>العدد</th><th>وزن الوحدة</th><th>تعديل</th></tr></thead>
+    <tbody id="elements-table-2">
+    {% if draft and draft.weight_second %}
+        <!-- عرض العناصر المحفوظة للوزنة الثانية -->
+        {% for draft_element in draft_elements_second %}
+        <tr>
+            <td>{{ draft_element.item_element.name }}</td>
+            <td>{{ draft_element.count }}</td>
+            <td>{{ draft_element.item_element.weight }}</td>
+            <td>
+                {% if draft.add_elements_second.all %}
+                    {% for element in draft.add_elements_second.all %}
+                        {% if element.id == draft_element.item_element.id %}
+                            <span class="badge bg-success">➕ إضافة</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+                
+                {% if draft.remove_elements_second.all %}
+                    {% for element in draft.remove_elements_second.all %}
+                        {% if element.id == draft_element.item_element.id %}
+                            <span class="badge bg-danger">➖ خصم</span>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="4" class="text-muted text-center">لا توجد عناصر للوزنة الثانية</td>
+        </tr>
+        {% endfor %}
+    {% endif %}
+    </tbody>
+    </table>
+    </div>
+    <div class="net-weight-display">الوزن الصافي النهائي: <span id="net-weight-2">
+        {% if draft and draft.net_weight_final %}
+            {{ draft.net_weight_final }}
         {% else %}
             0.00
         {% endif %}
-    </span> kg
-</div>
-</div>
+    </span> kg</div>
+    </div>
+    </div>
 
-<div class="flex-column">
-<h3>عناصر الوزنة الثانية</h3>
-<table>
-<thead><tr><th>اسم العنصر</th><th>العدد</th><th>وزن الوحدة</th><th>تعديل</th></tr></thead>
-<tbody id="elements-table-2">
-{% if draft and draft.weight_second %}
-    <!-- عرض العناصر المحفوظة -->
-    {% for element in draft.add_elements_second.all %}
-    <tr>
-        <td>{{ element.name }}</td>
-        <td>1</td>
-        <td>{{ element.weight }}</td>
-        <td>➕ إضافة</td>
-    </tr>
-    {% endfor %}
-    {% for element in draft.remove_elements_second.all %}
-    <tr>
-        <td>{{ element.name }}</td>
-        <td>1</td>
-        <td>{{ element.weight }}</td>
-        <td>➖ خصم</td>
-    </tr>
-    {% endfor %}
-{% endif %}
-</tbody>
-</table>
-<div class="net-weight">الوزن الصافي النهائي: <span id="net-weight-2">
-    {% if draft and draft.net_weight_final %}
-        {{ draft.net_weight_final }}
-    {% else %}
-        0.00
-    {% endif %}
-</span> kg</div>
-</div>
-</div>
+    <button type="submit" class="btn btn-primary btn-block mt-4" onclick="prepareFormData()">
+        {% if draft and draft.weight_first %}
+            <i class="fa-solid fa-save"></i> حفظ الوزنة الثانية
+        {% else %}
+            <i class="fa-solid fa-save"></i> حفظ الوزنة الأولى
+        {% endif %}
+    </button>
 
-<button type="submit" class="button">
-    {% if draft and draft.weight_first %}
-        💾 حفظ الوزنة الثانية
-    {% else %}
-        💾 حفظ الوزنة الأولى
+    <!-- إضافة زر للتصريح -->
+    {% if draft and draft.weight_first and not draft.weight_second %}
+    <div class="mt-3">
+        <a href="{% url 'scale_permit' draft.id %}" class="btn btn-success w-100">
+            <i class="fa-solid fa-file-contract"></i> انتقل إلى تصريح الدخول
+        </a>
+        <div class="text-muted small mt-1 text-center">
+            ⚠️ يجب إكمال بيانات التصريح قبل الوزنة الثانية
+        </div>
+    </div>
     {% endif %}
-</button>
-</form>
+    </form>
 </div>
 
 <script>
@@ -238,6 +260,12 @@ const weightInput2 = document.getElementById('weight-input-2');
 const netWeight1 = document.getElementById('net-weight-1');
 const netWeight2 = document.getElementById('net-weight-2');
 const form = document.getElementById('scale-form');
+
+// Hidden fields للعناصر
+const addElementsFirstData = document.getElementById('add_elements_first_data');
+const removeElementsFirstData = document.getElementById('remove_elements_first_data');
+const addElementsSecondData = document.getElementById('add_elements_second_data');
+const removeElementsSecondData = document.getElementById('remove_elements_second_data');
 
 // متغيرات التحكم بالميزان
 let scaleConnected = false;
@@ -253,6 +281,67 @@ if (firstSaved && !secondSaved) {
     weightInput2.disabled = false;
     weightInput2.focus();
     renderElementsSecond(); // عرض العناصر للوزنة الثانية
+}
+
+// ===== وظيفة جديدة: تجهيز بيانات العناصر قبل الإرسال =====
+function prepareFormData() {
+    // تجميع بيانات العناصر للوزنة الأولى
+    const addElements1 = Array.from(elementsTable1.querySelectorAll('.element-action'))
+        .filter(s => s.value === 'add')
+        .map(s => {
+            const countInput = s.closest('tr').querySelector('.element-count-1');
+            const count = countInput ? parseFloat(countInput.value) || 1 : 1;
+            return {
+                id: s.dataset.id, 
+                count: count
+            };
+        });
+    
+    const removeElements1 = Array.from(elementsTable1.querySelectorAll('.element-action'))
+        .filter(s => s.value === 'remove')
+        .map(s => {
+            const countInput = s.closest('tr').querySelector('.element-count-1');
+            const count = countInput ? parseFloat(countInput.value) || 1 : 1;
+            return {
+                id: s.dataset.id, 
+                count: count
+            };
+        });
+
+    // تجميع بيانات العناصر للوزنة الثانية
+    const addElements2 = Array.from(elementsTable2.querySelectorAll('.element-action-2'))
+        .filter(s => s.value === 'add')
+        .map(s => {
+            const countInput = s.closest('tr').querySelector('.element-count-2');
+            const count = countInput ? parseFloat(countInput.value) || 1 : 1;
+            return {
+                id: s.dataset.id, 
+                count: count
+            };
+        });
+    
+    const removeElements2 = Array.from(elementsTable2.querySelectorAll('.element-action-2'))
+        .filter(s => s.value === 'remove')
+        .map(s => {
+            const countInput = s.closest('tr').querySelector('.element-count-2');
+            const count = countInput ? parseFloat(countInput.value) || 1 : 1;
+            return {
+                id: s.dataset.id, 
+                count: count
+            };
+        });
+
+    // حفظ البيانات في hidden fields
+    addElementsFirstData.value = JSON.stringify(addElements1);
+    removeElementsFirstData.value = JSON.stringify(removeElements1);
+    addElementsSecondData.value = JSON.stringify(addElements2);
+    removeElementsSecondData.value = JSON.stringify(removeElements2);
+    
+    console.log("✅ تم تحضير بيانات العناصر:");
+    console.log("الإضافات الأولى:", addElements1);
+    console.log("الخصومات الأولى:", removeElements1);
+    console.log("الإضافات الثانية:", addElements2);
+    console.log("الخصومات الثانية:", removeElements2);
 }
 
 // ===== وظائف التحكم بالميزان =====
@@ -391,32 +480,50 @@ function renderElements(){
     if(!itemId) return;
     const elements=itemsElements[itemId]||[];
 
-    elements.forEach(el=>{
+    elements.forEach(el => {
         // الوزنة الأولى
-        const tr1=document.createElement('tr');
-        tr1.innerHTML=`<td>${escapeHtml(el.name)}</td>
-        <td><input type="number" min="0" value="1" class="element-count-1" ${firstSaved?'readonly':''}></td>
-        <td>${parseFloat(el.weight).toFixed(2)}</td>
-        <td>
-        <select class="element-action" data-weight="${parseFloat(el.weight)}" data-id="${el.id}" ${firstSaved?'disabled':''}>
-        <option value="none">لا شيء</option>
-        <option value="add">➕ إضافة</option>
-        <option value="remove">➖ خصم</option>
-        </select></td>`;
+        const tr1 = document.createElement('tr');
+        tr1.innerHTML = `
+            <td>${escapeHtml(el.name)}</td>
+            <td>
+                <input type="number" min="0" step="0.1" value="1" 
+                       class="element-count-1 form-control" 
+                       ${firstSaved?'readonly':''}>
+            </td>
+            <td>${parseFloat(el.weight).toFixed(2)}</td>
+            <td>
+                <select class="element-action form-control" 
+                        data-weight="${parseFloat(el.weight)}" 
+                        data-id="${el.id}" 
+                        ${firstSaved?'disabled':''}>
+                    <option value="none">لا شيء</option>
+                    <option value="add">➕ إضافة</option>
+                    <option value="remove">➖ خصم</option>
+                </select>
+            </td>`;
         elementsTable1.appendChild(tr1);
 
         // الوزنة الثانية - فقط إذا لم تكن مسجلة
         if (!secondSaved) {
-            const tr2=document.createElement('tr');
-            tr2.innerHTML=`<td>${escapeHtml(el.name)}</td>
-            <td><input type="number" min="0" value="1" class="element-count-2" ${!firstSaved||secondSaved?'readonly':''}></td>
-            <td>${parseFloat(el.weight).toFixed(2)}</td>
-            <td>
-            <select class="element-action-2" data-weight="${parseFloat(el.weight)}" data-id="${el.id}" ${!firstSaved||secondSaved?'disabled':''}>
-            <option value="none">لا شيء</option>
-            <option value="add">➕ إضافة</option>
-            <option value="remove">➖ خصم</option>
-            </select></td>`;
+            const tr2 = document.createElement('tr');
+            tr2.innerHTML = `
+                <td>${escapeHtml(el.name)}</td>
+                <td>
+                    <input type="number" min="0" step="0.1" value="1" 
+                           class="element-count-2 form-control" 
+                           ${!firstSaved||secondSaved?'readonly':''}>
+                </td>
+                <td>${parseFloat(el.weight).toFixed(2)}</td>
+                <td>
+                    <select class="element-action-2 form-control" 
+                            data-weight="${parseFloat(el.weight)}" 
+                            data-id="${el.id}" 
+                            ${!firstSaved||secondSaved?'disabled':''}>
+                        <option value="none">لا شيء</option>
+                        <option value="add">➕ إضافة</option>
+                        <option value="remove">➖ خصم</option>
+                    </select>
+                </td>`;
             elementsTable2.appendChild(tr2);
         }
     });
@@ -432,17 +539,26 @@ function renderElementsSecond(){
     if(!itemId) return;
     const elements=itemsElements[itemId]||[];
 
-    elements.forEach(el=>{
-        const tr2=document.createElement('tr');
-        tr2.innerHTML=`<td>${escapeHtml(el.name)}</td>
-        <td><input type="number" min="0" value="1" class="element-count-2" ${secondSaved?'readonly':''}></td>
-        <td>${parseFloat(el.weight).toFixed(2)}</td>
-        <td>
-        <select class="element-action-2" data-weight="${parseFloat(el.weight)}" data-id="${el.id}" ${secondSaved?'disabled':''}>
-        <option value="none">لا شيء</option>
-        <option value="add">➕ إضافة</option>
-        <option value="remove">➖ خصم</option>
-        </select></td>`;
+    elements.forEach(el => {
+        const tr2 = document.createElement('tr');
+        tr2.innerHTML = `
+            <td>${escapeHtml(el.name)}</td>
+            <td>
+                <input type="number" min="0" step="0.1" value="1" 
+                       class="element-count-2 form-control" 
+                       ${secondSaved?'readonly':''}>
+            </td>
+            <td>${parseFloat(el.weight).toFixed(2)}</td>
+            <td>
+                <select class="element-action-2 form-control" 
+                        data-weight="${parseFloat(el.weight)}" 
+                        data-id="${el.id}" 
+                        ${secondSaved?'disabled':''}>
+                    <option value="none">لا شيء</option>
+                    <option value="add">➕ إضافة</option>
+                    <option value="remove">➖ خصم</option>
+                </select>
+            </td>`;
         elementsTable2.appendChild(tr2);
     });
 
@@ -450,47 +566,95 @@ function renderElementsSecond(){
     calculateNet2();
 }
 
+// 🔥 **التعديل الأهم: دالة ربط الأحداث**
 function attachElementChangeEvents() {
-    elementsTable1.querySelectorAll('.element-action, .element-count-1')
-        .forEach(el => el.addEventListener('input', calculateNet1));
-    elementsTable2.querySelectorAll('.element-action-2, .element-count-2')
-        .forEach(el => el.addEventListener('input', calculateNet2));
+    // إضافة event listeners لجميع حقول العدد
+    elementsTable1.querySelectorAll('.element-count-1').forEach(el => {
+        el.removeEventListener('input', calculateNet1);
+        el.removeEventListener('change', calculateNet1);
+        el.addEventListener('input', calculateNet1);
+        el.addEventListener('change', calculateNet1);
+    });
+    
+    elementsTable2.querySelectorAll('.element-count-2').forEach(el => {
+        el.removeEventListener('input', calculateNet2);
+        el.removeEventListener('change', calculateNet2);
+        el.addEventListener('input', calculateNet2);
+        el.addEventListener('change', calculateNet2);
+    });
+    
+    // إضافة event listeners لـ dropdowns
+    elementsTable1.querySelectorAll('.element-action').forEach(el => {
+        el.removeEventListener('change', calculateNet1);
+        el.addEventListener('change', calculateNet1);
+    });
+    
+    elementsTable2.querySelectorAll('.element-action-2').forEach(el => {
+        el.removeEventListener('change', calculateNet2);
+        el.addEventListener('change', calculateNet2);
+    });
 }
 
+// ===== دالة حساب الصافي الأولى =====
 function calculateNet1(){
-    let base=parseFloat(weightInput1.value)||0;
-    let elements=elementsTable1.querySelectorAll('tr');
-    let total=0;
-    elements.forEach(row=>{
-        const action=row.querySelector('.element-action').value;
-        const count=parseFloat(row.querySelector('.element-count-1').value)||1;
-        const weight=parseFloat(row.querySelector('.element-action').dataset.weight)||0;
-        if(action==='add') total += count*weight;
-        else if(action==='remove') total -= count*weight;
+    let base = parseFloat(weightInput1.value) || 0;
+    let elements = elementsTable1.querySelectorAll('tr');
+    let total = 0;
+    
+    elements.forEach(row => {
+        const action = row.querySelector('.element-action')?.value;
+        const countInput = row.querySelector('.element-count-1');
+        const weight = parseFloat(row.querySelector('.element-action')?.dataset.weight) || 0;
+        
+        if (action && action !== 'none' && countInput) {
+            const count = parseFloat(countInput.value) || 1;
+            
+            if (action === 'add') {
+                total += (weight * count);
+                console.log(`➕ إضافة (الأولى): ${weight} × ${count} = ${weight * count}`);
+            } else if (action === 'remove') {
+                total -= (weight * count);
+                console.log(`➖ خصم (الأولى): ${weight} × ${count} = -${weight * count}`);
+            }
+        }
     });
     
     // الصافي الأول = الوزن الأول + التعديلات
     let net1 = base + total;
     netWeight1.textContent = net1.toFixed(2);
     
+    console.log(`📊 الصافي الأول: ${base} + ${total} = ${net1}`);
+    
     calculateNet2(); // تحديث الوزنة الثانية مباشرة
 }
 
+// ===== دالة حساب الصافي الثانية =====
 function calculateNet2(){
     if(!firstSaved){ 
         netWeight2.textContent='0.00'; 
         return; 
     }
 
-    let base2=parseFloat(weightInput2.value)||0;
-    let elements2=elementsTable2.querySelectorAll('tr');
-    let total2=0;
-    elements2.forEach(row=>{
-        const action=row.querySelector('.element-action-2').value;
-        const count=parseFloat(row.querySelector('.element-count-2').value)||1;
-        const weight=parseFloat(row.querySelector('.element-action-2').dataset.weight)||0;
-        if(action==='add') total2 += count*weight;
-        else if(action==='remove') total2 -= count*weight;
+    let base2 = parseFloat(weightInput2.value) || 0;
+    let elements2 = elementsTable2.querySelectorAll('tr');
+    let total2 = 0;
+    
+    elements2.forEach(row => {
+        const action = row.querySelector('.element-action-2')?.value;
+        const countInput = row.querySelector('.element-count-2');
+        const weight = parseFloat(row.querySelector('.element-action-2')?.dataset.weight) || 0;
+        
+        if (action && action !== 'none' && countInput) {
+            const count = parseFloat(countInput.value) || 1;
+            
+            if(action === 'add') {
+                total2 += (weight * count);
+                console.log(`➕ إضافة (الثانية): ${weight} × ${count} = ${weight * count}`);
+            } else if(action === 'remove') {
+                total2 -= (weight * count);
+                console.log(`➖ خصم (الثانية): ${weight} × ${count} = -${weight * count}`);
+            }
+        }
     });
 
     // الصافي الثاني = الوزن الثاني + التعديلات
@@ -498,83 +662,52 @@ function calculateNet2(){
     
     // الصافي النهائي = |الصافي الأول - الصافي الثاني| (القيمة المطلقة)
     let net1 = parseFloat(netWeight1.textContent) || 0;
-    let finalNet = Math.abs(net1 - net2); // القيمة المطلقة
+    let finalNet = Math.abs(net1 - net2);
     
     netWeight2.textContent = finalNet.toFixed(2);
+    
+    console.log(`📊 الصافي الثاني: ${base2} + ${total2} = ${net2}`);
+    console.log(`📊 الصافي النهائي: |${net1} - ${net2}| = ${finalNet}`);
 }
 
-// الأحداث
-itemSelect.addEventListener('change', renderElements);
+// ===== الأحداث الرئيسية =====
+itemSelect.addEventListener('change', function() {
+    renderElements();
+});
+
 weightInput1.addEventListener('input', calculateNet1);
+weightInput1.addEventListener('change', calculateNet1);
+
 weightInput2.addEventListener('input', calculateNet2);
+weightInput2.addEventListener('change', calculateNet2);
 
 // إرسال النموذج
 form.addEventListener('submit', function(e){
-    e.preventDefault();
+    prepareFormData(); // تجهيز بيانات العناصر قبل الإرسال
+    return true;
+});
 
-    const vehicleId = document.getElementById('vehicle-select').value;
-    const itemId = document.getElementById('item-select').value;
-    const weightFirst = parseFloat(weightInput1.value) || 0;
-    const weightSecond = parseFloat(weightInput2.value) || 0;
-
-    const addElements1 = Array.from(elementsTable1.querySelectorAll('.element-action'))
-                            .filter(s => s.value === 'add')
-                            .map(s => ({id:s.dataset.id, count: parseFloat(s.closest('tr').querySelector('.element-count-1').value||1)}));
-    const removeElements1 = Array.from(elementsTable1.querySelectorAll('.element-action'))
-                            .filter(s => s.value === 'remove')
-                            .map(s => ({id:s.dataset.id, count: parseFloat(s.closest('tr').querySelector('.element-count-1').value||1)}));
-    const addElements2 = Array.from(elementsTable2.querySelectorAll('.element-action-2'))
-                            .filter(s => s.value === 'add')
-                            .map(s => ({id:s.dataset.id, count: parseFloat(s.closest('tr').querySelector('.element-count-2').value||1)}));
-    const removeElements2 = Array.from(elementsTable2.querySelectorAll('.element-action-2'))
-                            .filter(s => s.value === 'remove')
-                            .map(s => ({id:s.dataset.id, count: parseFloat(s.closest('tr').querySelector('.element-count-2').value||1)}));
-
-    fetch("{% url 'save_draft_ajax' %}", {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        },
-        body: JSON.stringify({
-            draft_id: "{{ draft.id|default:'' }}",
-            vehicle: vehicleId,
-            item: itemId,
-            weight_first: weightFirst,
-            weight_second: weightSecond,
-            add_elements_first: addElements1,
-            remove_elements_first: removeElements1,
-            add_elements_second: addElements2,
-            remove_elements_second: removeElements2
-        })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if(data.success){
-            setTimeout(() => {
-                if(secondSaved || data.net_weight_final) {
-                    // إذا تم حفظ الوزنة الثانية، ارجع لصفحة الوزنة الأولى جديدة
-                    window.location.href = "{% url 'scale_page' %}";
-                } else {
-                    // إذا تم حفظ الوزنة الأولى فقط، أعد تعيين الحقول
-                    itemSelect.value = "";
-                    weightInput1.value = "";
-                    weightInput2.value = "";
-                    weightInput2.disabled = true;
-                    elementsTable1.innerHTML = "";
-                    elementsTable2.innerHTML = "";
-                    netWeight1.textContent = "0.00";
-                    netWeight2.textContent = "0.00";
-                    firstSaved = false;
-                    secondSaved = false;
-                    alert("✅ تم حفظ الوزنة الأولى، يمكنك الآن تسجيل الوزنة الثانية من صفحة المسودات.");
-                }
-            }, 200);
-        } else {
-            alert("❌ حدث خطأ أثناء الحفظ: " + (data.error||""));
+// 🔥 **إضافة حدث للكيبورد لتحديث الحساب عند الضغط على Enter**
+document.addEventListener('keyup', function(e) {
+    if (e.target.classList.contains('element-count-1') || 
+        e.target.classList.contains('element-count-2')) {
+        if (e.key === 'Enter') {
+            if (e.target.classList.contains('element-count-1')) {
+                calculateNet1();
+            } else {
+                calculateNet2();
+            }
         }
-    })
-    .catch(err => alert("❌ خطأ في الاتصال بالسيرفر"));
+    }
+});
+
+// 🔥 **إضافة حدث input فوري للحقول**
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('element-count-1')) {
+        calculateNet1();
+    } else if (e.target.classList.contains('element-count-2')) {
+        calculateNet2();
+    }
 });
 
 // التهيئة الأولية
@@ -591,10 +724,15 @@ document.addEventListener('DOMContentLoaded', function() {
     } else {
         renderElements(); // العرض العادي
     }
+    
+    // حساب القيم الأولية
     calculateNet1();
     calculateNet2();
+    
+    // إضافة logging للتأكد
+    console.log("✅ تم تحميل الصفحة بنجاح");
+    console.log("حالة الحفظ: الأولى =", firstSaved, "الثانية =", secondSaved);
 });
 </script>
 
-</body>
-</html>
+{% endblock %}

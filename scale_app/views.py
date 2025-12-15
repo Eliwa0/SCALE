@@ -13,7 +13,7 @@ from django.utils import timezone
 from .models import VehicleMovement
 from decimal import Decimal, InvalidOperation
 from django.views.decorators.csrf import csrf_exempt
-from .models import Draft ,DraftItemElement
+from .models import Draft ,DraftItemElement , ScalePermit
 import requests
 import urllib3
 from django.contrib import messages
@@ -238,32 +238,40 @@ def scale_page_view(request, draft_id=None):
 
     draft = None
     initial_weight = Decimal(str(latest_weight or 0))
-    added_elements = []
-    removed_elements = []
 
     if draft_id:
         draft = get_object_or_404(Draft, id=draft_id)
-        draft.refresh_from_db()  # تحديث البيانات من قاعدة البيانات
+        draft.refresh_from_db()
         
-        # التعديل هنا: استخدام calculated_net_weight_first بدلاً من net_weight_first
         if draft.weight_second is None:
-            # المرحلة الثانية مفتوحة - استخدام الوزن الصافي المحسوب مع العناصر
             calculated_net_first = draft.calculated_net_weight_first
             initial_weight = Decimal(str(calculated_net_first or draft.weight_first or latest_weight or 0))
-            added_elements = [el.id for el in draft.add_elements_first.all()]
-            removed_elements = [el.id for el in draft.remove_elements_first.all()]
         else:
-            # الوزنة الثانية مكتملة
             calculated_net_second = draft.calculated_net_weight_second
             initial_weight = Decimal(str(calculated_net_second or draft.weight_second or latest_weight or 0))
-            added_elements = [el.id for el in draft.add_elements_second.all()]
-            removed_elements = [el.id for el in draft.remove_elements_second.all()]
 
     if request.method == "POST":
         vehicle_id = request.POST.get("vehicle") or (draft.vehicle.id if draft else None)
         item_id = request.POST.get("item") or (draft.item.id if draft else None)
         is_first_stage = not draft or draft.weight_first is None
-        weight_str = request.POST.get("weight_first" if is_first_stage else "weight_second", "").strip()
+        
+        # ✅ قراءة حقل المورد وتحقق منه
+        supplier = request.POST.get("supplier", "").strip()
+        
+        # ✅ التحقق من أن المورد مطلوب
+        if not supplier:
+            return render(request, "scale_page.html", {
+                "vehicles": vehicles,
+                "items": items,
+                "items_elements_json": items_elements_json,
+                "latest_weight": float(initial_weight),
+                "draft": draft,
+                "error": "يرجى إدخال اسم المورد."
+            })
+        
+        # قراءة الوزن من الحقل المناسب
+        weight_field = "weight_first" if is_first_stage else "weight_second"
+        weight_str = request.POST.get(weight_field, "").strip()
 
         try:
             weight = Decimal(str(weight_str)) if weight_str else initial_weight
@@ -280,90 +288,221 @@ def scale_page_view(request, draft_id=None):
                 "items_elements_json": items_elements_json,
                 "latest_weight": float(initial_weight),
                 "draft": draft,
-                "added_elements": added_elements,
-                "removed_elements": removed_elements,
                 "error": "يرجى اختيار العربية والصنف قبل الحفظ."
             })
 
         vehicle = Vehicle.objects.get(id=vehicle_id)
         item = Item.objects.get(id=item_id)
 
-        add_elements_ids = [int(x) for x in request.POST.getlist("add_elements[]") if x]
-        remove_elements_ids = [int(x) for x in request.POST.getlist("remove_elements[]") if x]
+        # ===== قراءة بيانات العناصر من الـhidden fields =====
+        add_elements_data = request.POST.get("add_elements_first_data" if is_first_stage else "add_elements_second_data", "[]")
+        remove_elements_data = request.POST.get("remove_elements_first_data" if is_first_stage else "remove_elements_second_data", "[]")
 
-        total_item_weight = sum(el.weight for el in item.elements.all())
-        total_adds = sum(el.weight for el in ItemElement.objects.filter(id__in=add_elements_ids))
-        total_removes = sum(el.weight for el in ItemElement.objects.filter(id__in=remove_elements_ids))
-        net_weight = (weight - total_item_weight + total_adds - total_removes).quantize(Decimal('0.01'))
+        # تحويل JSON strings إلى lists
+        try:
+            add_elements = json.loads(add_elements_data)
+            remove_elements = json.loads(remove_elements_data)
+        except json.JSONDecodeError:
+            add_elements = []
+            remove_elements = []
+
+        print(f"DEBUG: مرحلة {'الأولى' if is_first_stage else 'الثانية'}")
+        print(f"DEBUG: العناصر المضافة: {add_elements}")
+        print(f"DEBUG: العناصر المخصومة: {remove_elements}")
+
+        # ===== حساب الوزن الصافي مع العناصر =====
+        total_adjustment = Decimal('0.00')
+        
+        # حساب الإضافات
+        for el_data in add_elements:
+            try:
+                element = ItemElement.objects.get(id=el_data['id'])
+                # الحصول على العدد من البيانات
+                count = Decimal(str(el_data.get('count', 1)))
+                print(f"DEBUG: إضافة عنصر {element.name} - الوزن: {element.weight} × العدد: {count} = {element.weight * count}")
+                total_adjustment += element.weight * count
+            except (ItemElement.DoesNotExist, KeyError, ValueError) as e:
+                print(f"DEBUG خطأ في العنصر المضاف: {e}")
+                continue
+        
+        # حساب الخصومات
+        for el_data in remove_elements:
+            try:
+                element = ItemElement.objects.get(id=el_data['id'])
+                # الحصول على العدد من البيانات
+                count = Decimal(str(el_data.get('count', 1)))
+                print(f"DEBUG: خصم عنصر {element.name} - الوزن: {element.weight} × العدد: {count} = -{element.weight * count}")
+                total_adjustment -= element.weight * count
+            except (ItemElement.DoesNotExist, KeyError, ValueError) as e:
+                print(f"DEBUG خطأ في العنصر المخصوم: {e}")
+                continue
+
+        # الوزن الصافي = الوزن الإجمالي + التعديلات
+        net_weight = (weight + total_adjustment).quantize(Decimal('0.01'))
+
+        print(f"DEBUG: الوزن الإجمالي: {weight}, التعديلات: {total_adjustment}, الصافي: {net_weight}")
 
         # ===== حفظ المسودة =====
         if draft is None:
             draft = Draft.objects.create(
                 vehicle=vehicle,
                 item=item,
+                supplier=supplier,  # ✅ حفظ المورد في المسودة
                 weight_first=weight if is_first_stage else None,
                 net_weight_first=net_weight if is_first_stage else None,
                 weight_second=weight if not is_first_stage else None,
                 net_weight_second=net_weight if not is_first_stage else None,
             )
         else:
+            draft.supplier = supplier  # ✅ تحديث المورد في المسودة
             if is_first_stage:
                 draft.weight_first = weight
                 draft.net_weight_first = net_weight
-                draft.add_elements_first.set(ItemElement.objects.filter(id__in=add_elements_ids))
-                draft.remove_elements_first.set(ItemElement.objects.filter(id__in=remove_elements_ids))
             else:
                 draft.weight_second = weight
                 draft.net_weight_second = net_weight
-                draft.add_elements_second.set(ItemElement.objects.filter(id__in=add_elements_ids))
-                draft.remove_elements_second.set(ItemElement.objects.filter(id__in=remove_elements_ids))
-                draft.is_closed = True  # إغلاق المسودة بعد الوزنة الثانية
+                draft.is_closed = True
+
+        draft.save()  # ✅ حفظ المسودة أولاً
+
+        # ✅ إنشاء أو تحديث التصريح مع بيانات المورد
+        permit_data = {
+            'driver_name': vehicle.driver_name or '',
+            'company': '',
+            'purpose': f'شحن {item.name}',
+            'supplier': supplier,  # ✅ حقل المورد
+        }
+        
+        # التحقق إذا كان هناك تصريح موجود
+        if hasattr(draft, 'permit'):
+            # تحديث التصريح الموجود
+            draft.permit.supplier = supplier
+            draft.permit.save()
+        else:
+            # إنشاء تصريح جديد
+            ScalePermit.objects.create(
+                draft=draft,
+                **permit_data,
+                created_by=request.user
+            )
+
+        # حفظ العناصر في المسودة مع العدد
+        if is_first_stage:
+            # حذف العناصر القديمة
+            DraftItemElement.objects.filter(draft=draft, stage=1).delete()
+            
+            # حفظ الإضافات للوزنة الأولى مع العدد
+            for el_data in add_elements:
+                try:
+                    element = ItemElement.objects.get(id=el_data['id'])
+                    count = int(el_data.get('count', 1))
+                    # حفظ في DraftItemElement
+                    DraftItemElement.objects.create(
+                        draft=draft,
+                        item_element=element,
+                        count=count,
+                        stage=1
+                    )
+                    # إضافة للعلاقات ManyToMany
+                    draft.add_elements_first.add(element)
+                except (ItemElement.DoesNotExist, KeyError):
+                    continue
+            
+            # حفظ الخصومات للوزنة الأولى مع العدد
+            for el_data in remove_elements:
+                try:
+                    element = ItemElement.objects.get(id=el_data['id'])
+                    count = int(el_data.get('count', 1))
+                    # حفظ في DraftItemElement
+                    DraftItemElement.objects.create(
+                        draft=draft,
+                        item_element=element,
+                        count=count,
+                        stage=1
+                    )
+                    # إضافة للعلاقات ManyToMany
+                    draft.remove_elements_first.add(element)
+                except (ItemElement.DoesNotExist, KeyError):
+                    continue
+                    
+        else:
+            # حذف العناصر القديمة للوزنة الثانية
+            DraftItemElement.objects.filter(draft=draft, stage=2).delete()
+            
+            # حفظ الإضافات للوزنة الثانية مع العدد
+            for el_data in add_elements:
+                try:
+                    element = ItemElement.objects.get(id=el_data['id'])
+                    count = int(el_data.get('count', 1))
+                    DraftItemElement.objects.create(
+                        draft=draft,
+                        item_element=element,
+                        count=count,
+                        stage=2
+                    )
+                    # إضافة للعلاقات ManyToMany
+                    draft.add_elements_second.add(element)
+                except (ItemElement.DoesNotExist, KeyError):
+                    continue
+            
+            # حفظ الخصومات للوزنة الثانية مع العدد
+            for el_data in remove_elements:
+                try:
+                    element = ItemElement.objects.get(id=el_data['id'])
+                    count = int(el_data.get('count', 1))
+                    DraftItemElement.objects.create(
+                        draft=draft,
+                        item_element=element,
+                        count=count,
+                        stage=2
+                    )
+                    # إضافة للعلاقات ManyToMany
+                    draft.remove_elements_second.add(element)
+                except (ItemElement.DoesNotExist, KeyError):
+                    continue
 
         # ===== حساب الصافي النهائي =====
         if draft.net_weight_first is not None and draft.net_weight_second is not None:
-            draft.net_weight_final = (draft.net_weight_second - draft.net_weight_first).quantize(Decimal('0.01'))
+            draft.net_weight_final = abs(draft.net_weight_first - draft.net_weight_second).quantize(Decimal('0.01'))
 
-        draft.vehicle_id = vehicle_id
-        draft.item_id = item_id
         draft.save()
 
         OperationRecord.objects.create(
             user=request.user,
             operation_type="scale_record",
-            description=f"تم تسجيل الوزنة {'الأولى' if is_first_stage else 'الثانية'} (مسودة #{draft.id}) للعربية {vehicle.vehicle_number} - صنف {item.name}."
+            description=f"تم تسجيل الوزنة {'الأولى' if is_first_stage else 'الثانية'} (مسودة #{draft.id}) - إجمالي: {weight} kg, صافي: {net_weight} kg - المورد: {supplier}"
         )
 
-        # ===== الصفحة تتصفّر بعد الحفظ =====
-        draft_to_render = None if draft.is_closed else draft
-        return render(request, "scale_page.html", {
-            "vehicles": vehicles,
-            "items": items,
-            "items_elements_json": items_elements_json,
-            "latest_weight": float(latest_weight),
-            "draft": draft_to_render,
-            "added_elements": [],
-            "removed_elements": [],
-            "success": True,
-        })
+        # ===== التوجيه بعد الحفظ =====
+        if is_first_stage:
+            # ✅ بعد الوزنة الأولى: توجيه إلى صفحة التصريح
+            messages.success(request, f"✅ تم حفظ الوزنة الأولى للمسودة #{draft.id} - المورد: {supplier}")
+            return redirect('scale_permit', draft_id=draft.id)
+            
+        else:
+            # ✅ بعد الوزنة الثانية: يطبع الكارت مباشرة
+            messages.success(request, f"✅ تم استكمال الوزنة الثانية للمسودة #{draft.id} - المورد: {supplier}")
+            return redirect('final_scale_card', draft_id=draft.id)
 
-    # التعديل هنا: تمرير الوزن الصافي المحسوب للقالب
     context = {
         "vehicles": vehicles,
         "items": items,
         "items_elements_json": items_elements_json,
         "latest_weight": float(initial_weight),
         "draft": draft,
-        "added_elements": added_elements,
-        "removed_elements": removed_elements,
     }
     
-    # إضافة الوزن الصافي المحسوب للسياق إذا كانت المسودة موجودة
     if draft:
+        # جلب العناصر مع العدد للعرض
+        context['draft_elements_first'] = draft.draft_elements.filter(stage=1)
+        context['draft_elements_second'] = draft.draft_elements.filter(stage=2)
         context['calculated_net_weight_first'] = draft.calculated_net_weight_first
         context['calculated_net_weight_second'] = draft.calculated_net_weight_second
+        
+        # ✅ إضافة المورد للكونتكس
+        context['supplier'] = draft.supplier if hasattr(draft, 'supplier') else ''
     
     return render(request, "scale_page.html", context)
-
 # ===== السجل التشغيلي =====
 @login_required
 def operations_log_view(request):
@@ -487,7 +626,23 @@ def vehicles_list_view(request):
         driver_name = request.POST.get("driver_name")
         vehicle_type = request.POST.get("vehicle_type")
 
-        # دايماً بننشئ عربية جديدة (حتى لو الرقم متكرر)
+        # === التحقق الجديد: منع إضافة عربية بنفس رقم عربية لها حركة نشطة ===
+        existing_active_vehicles = Vehicle.objects.filter(
+            vehicle_number=vehicle_number
+        )
+        
+        # التحقق إذا كان هناك أي عربية بنفس الرقم ولها حركة نشطة
+        has_active_movement = False
+        for v in existing_active_vehicles:
+            if VehicleMovement.objects.filter(vehicle=v, exit_time__isnull=True).exists():
+                has_active_movement = True
+                break
+        
+        if has_active_movement:
+            messages.error(request, f"لا يمكن إضافة العربية {vehicle_number} لأن هناك عربية أخرى بنفس الرقم ولديها حركة نشطة")
+            return redirect("vehicles_list")
+
+        # إذا لا توجد عربية نشطة بنفس الرقم، ننشئ العربية الجديدة
         vehicle = Vehicle.objects.create(
             vehicle_number=vehicle_number,
             driver_name=driver_name,
@@ -519,25 +674,29 @@ def vehicles_list_view(request):
 def vehicle_entry_view(request, vehicle_id):
     vehicle = get_object_or_404(Vehicle, id=vehicle_id)
     
-    # نتأكد مفيش حركة دخول active قبل ما نضيف جديدة
+    # === التحقق الجديد: منع تسجيل دخول إذا كانت هناك عربية أخرى بنفس الرقم ولها حركة نشطة ===
+    other_active_vehicles = Vehicle.objects.filter(
+        vehicle_number=vehicle.vehicle_number
+    ).exclude(id=vehicle_id)  # استبعاد العربية الحالية
+    
+    for other_vehicle in other_active_vehicles:
+        if VehicleMovement.objects.filter(vehicle=other_vehicle, exit_time__isnull=True).exists():
+            messages.error(request, f"لا يمكن تسجيل دخول العربية {vehicle.vehicle_number} لأن هناك عربية أخرى بنفس الرقم ولديها حركة نشطة")
+            return redirect('vehicles_list')
+    
+    # التحقق الأصلي: منع تسجيل دخول مزدوج لنفس العربية
     has_active_movement = VehicleMovement.objects.filter(
         vehicle=vehicle, 
         exit_time__isnull=True
     ).exists()
     
     if not has_active_movement:
-        # نتأكد أن العربية ما تسجلتش دخول قبل كده خالص
-        has_any_movement = VehicleMovement.objects.filter(vehicle=vehicle).exists()
-        
-        if not has_any_movement:
-            VehicleMovement.objects.create(
-                vehicle=vehicle,
-                driver_name=vehicle.driver_name,
-                entry_time=timezone.now()
-            )
-            messages.success(request, f"تم تسجيل دخول العربية {vehicle.vehicle_number}")
-        else:
-            messages.error(request, "هذه العربية سبق تسجيل دخولها ولا يمكن تسجيل دخولها مرة أخرى")
+        VehicleMovement.objects.create(
+            vehicle=vehicle,
+            driver_name=vehicle.driver_name,
+            entry_time=timezone.now()
+        )
+        messages.success(request, f"تم تسجيل دخول العربية {vehicle.vehicle_number}")
     else:
         messages.error(request, "هذه العربية مسجلة دخول بالفعل")
     
@@ -561,13 +720,13 @@ def vehicle_exit_view(request, vehicle_id):
         messages.error(request, "لا توجد حركة دخول نشطة لهذه العربية")
 
     return redirect("vehicles_list")
-
 @login_required
 def draft_list_view(request):
     """عرض قائمة المسودات المفتوحة مع إمكانية البحث"""
     search_query = request.GET.get('search', '')
     
-    drafts = Draft.objects.filter(weight_first__isnull=False, is_closed=False).order_by('-created_at')
+    # التعديل: شيل is_closed=False علشان تعرض كل المسودات
+    drafts = Draft.objects.filter(weight_first__isnull=False).order_by('-created_at')
     
     # فلترة حسب رقم العربية إذا كان هناك بحث
     if search_query:
@@ -577,10 +736,10 @@ def draft_list_view(request):
         'drafts': drafts,
         'search_query': search_query
     })
-
 @login_required
 def resume_draft_view(request, draft_id):
     return scale_page_view(request, draft_id=draft_id)
+
 @login_required
 @csrf_exempt
 def save_draft_ajax(request):
@@ -711,6 +870,115 @@ def save_draft_ajax(request):
 def grpo_page(request, draft_id):
     draft = get_object_or_404(Draft, id=draft_id)
     return render(request, 'grpo.html', {'draft': draft})
+
+
+# ===== Scale Permit Views =====
+@login_required
+def scale_permit_view(request, draft_id):
+    """صفحة تصريح الدخول بعد الوزنة الأولى"""
+    draft = get_object_or_404(Draft, id=draft_id)
+    
+    # التأكد من وجود الوزنة الأولى
+    if not draft.weight_first:
+        messages.error(request, "يجب تسجيل الوزنة الأولى أولاً")
+        return redirect('scale_page')
+    
+    # التحقق إذا كان فيه تصريح موجود
+    permit = getattr(draft, 'permit', None)
+    
+    if request.method == 'POST':
+        # بس زر واحد - حفظ التصريح فقط
+        if permit:
+            # تحديث التصريح الموجود
+            permit.driver_name = request.POST.get('driver_name', '')
+            permit.driver_id = request.POST.get('driver_id', '')
+            permit.phone = request.POST.get('phone', '')
+            permit.company = request.POST.get('company', '')
+            permit.purpose = request.POST.get('purpose', '')
+            permit.notes = request.POST.get('notes', '')
+            permit.supplier = request.POST.get('supplier', '')  # ✅ حقل المورد
+            permit.save()
+            messages.success(request, f"✅ تم تحديث بيانات التصريح للعربية {draft.vehicle.vehicle_number}")
+        else:
+            # إنشاء تصريح جديد
+            permit = ScalePermit.objects.create(
+                draft=draft,
+                driver_name=request.POST.get('driver_name', draft.vehicle.driver_name or ''),
+                driver_id=request.POST.get('driver_id', ''),
+                phone=request.POST.get('phone', ''),
+                company=request.POST.get('company', ''),
+                purpose=request.POST.get('purpose', ''),
+                notes=request.POST.get('notes', ''),
+                supplier=request.POST.get('supplier', draft.supplier or ''),  # ✅ حقل المورد من المسودة
+                created_by=request.user
+            )
+            messages.success(request, f"✅ تم حفظ بيانات التصريح للعربية {draft.vehicle.vehicle_number}")
+        
+        # إعادة تحميل الصفحة لعرض البيانات المحفوظة
+        return redirect('scale_permit', draft_id=draft.id)
+    
+    # تحضير البيانات الأولية للعرض
+    initial_data = {}
+    if permit:
+        # إذا فيه تصريح موجود، نعرض بياناته
+        initial_data = {
+            'driver_name': permit.driver_name,
+            'driver_id': permit.driver_id,
+            'phone': permit.phone,
+            'company': permit.company,
+            'purpose': permit.purpose,
+            'notes': permit.notes,
+            'supplier': permit.supplier,  # ✅ حقل المورد
+        }
+    else:
+        # إذا مفيش تصريح، نستخدم بيانات العربية كقيم افتراضية
+        initial_data = {
+            'driver_name': draft.vehicle.driver_name or '',
+            'driver_id': '',
+            'phone': '',
+            'company': '',
+            'purpose': f'شحن {draft.item.name}',
+            'notes': '',
+            'supplier': draft.supplier or '',  # ✅ حقل المورد من المسودة
+        }
+    
+    # جلب العناصر المضافة والمخصومة للوزنة الأولى
+    draft_elements_first = draft.draft_elements.filter(stage=1)
+    
+    # حساب الوزن الصافي للوزنة الأولى
+    calculated_net_first = draft.calculated_net_weight_first
+    
+    return render(request, 'scale_permit.html', {
+        'draft': draft,
+        'permit': permit,
+        'initial_data': initial_data,
+        'calculated_net_first': calculated_net_first,
+        'draft_elements_first': draft_elements_first,
+        'has_weight_second': bool(draft.weight_second)
+    })
+@login_required
+def final_scale_card_view(request, draft_id):
+    """صفحة كارت الميزان النهائي بعد الوزنة الثانية"""
+    draft = get_object_or_404(Draft, id=draft_id)
+    
+    # التأكد من اكتمال الوزنتين
+    if not draft.weight_second:
+        messages.error(request, "يجب إكمال الوزنة الثانية أولاً")
+        return redirect('resume_draft', draft_id=draft_id)
+    
+    if request.method == 'POST':
+        # إذا ضغط زر الإغلاق أو الطباعة
+        return redirect('scale_page')  # يرجع لصفحة الوزنة الأولى (عربية جديدة)
+    
+    return render(request, 'final_scale_card.html', {
+        'draft': draft,
+        'calculated_net_first': draft.calculated_net_weight_first,
+        'calculated_net_second': draft.calculated_net_weight_second,
+        'calculated_net_final': draft.calculated_net_weight_final
+    })
+
+
+
 
 
 

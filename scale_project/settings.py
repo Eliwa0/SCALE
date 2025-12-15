@@ -78,7 +78,7 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'scale',         # قاعدة البيانات اللي هتستخدمها
-        'USER': 'Eliwa',      # أو أي يوزر جديد عملته
+        'USER': 'Eliwa',      
         'PASSWORD': 'Eliwa12_',
         'HOST': 'localhost',
         'PORT': '5432',

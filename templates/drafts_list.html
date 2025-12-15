@@ -1,219 +1,188 @@
+{% extends "base.html" %}
+{% load static %}
 
-<!DOCTYPE html>
-<html lang="ar">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>المسودات المفتوحة - نظام الميزان</title>
-<style>
-body { font-family: "Cairo", Arial, sans-serif; background: #f5f6fa; margin:0; direction: rtl; }
-header { background: #004aad; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 10px rgba(0,0,0,0.2);}
-header h1 { margin:0; font-size:20px; flex:1 1 100%; text-align:center;}
-header .actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center;}
-header .actions a, header .actions button { background:#0056d6; color:white; text-decoration:none; padding:8px 14px; border-radius:6px; border:none; cursor:pointer; font-size:14px;}
-header .actions a:hover, header .actions button:hover { background:#003f9e; }
-header .actions button { background:#c0392b; }
+{% block title %}المسودات المفتوحة - نظام الميزان{% endblock %}
 
-.container { max-width:1000px; margin:20px auto; background:white; padding:20px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+{% block header_title %}المسودات المفتوحة{% endblock %}
 
-h2 { text-align:center; color:#004aad; margin-bottom:20px; }
-
-.search-box {
-    margin-bottom: 20px;
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    align-items: center;
-}
-
-.search-box input {
-    padding: 10px 15px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font-size: 14px;
-    width: 300px;
-    direction: rtl;
-}
-
-.search-box button {
-    background: #004aad;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-}
-
-.search-box button:hover {
-    background: #003580;
-}
-
-.clear-search {
-    background: #666 !important;
-}
-
-.clear-search:hover {
-    background: #555 !important;
-}
-
-table { width:100%; border-collapse: collapse; margin-top:10px; }
-th, td { border:1px solid #ddd; padding:10px; text-align:center; }
-th { background:#f1f1f1; color:#333; }
-tr:nth-child(even) { background:#fafafa; }
-a.action-link { color:white; background:#004aad; padding:6px 12px; border-radius:6px; text-decoration:none; display:inline-block; font-size:14px; }
-a.action-link:hover { background:#003580; }
-
-@media (max-width:700px) {
-    table, thead, tbody, th, td, tr { display:block; width:100%; }
-    tr { margin-bottom:15px; background:#fff; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.05); padding:10px; }
-    td { display:flex; justify-content:space-between; padding:6px; border:none; }
-    td::before { content: attr(data-label); font-weight:bold; color:#004aad; }
-    th { display:none; }
-    
-    .search-box {
-        flex-direction: column;
-        gap: 10px;
-    }
-    
-    .search-box input {
-        width: 100%;
-    }
-}
-</style>
-</head>
-<body>
-
-<header>
-<h1>المسودات المفتوحة</h1>
-<div class="actions">
-<a href="{% url 'scale_page' %}">🏠 تسجيل وزن جديد</a>
-<form action="{% url 'logout' %}" method="post" style="display:inline;">
-{% csrf_token %}
-<button type="submit">🚪 خروج</button>
-</form>
-</div>
-</header>
-
+{% block content %}
 <div class="container">
-<h2>المسودات المفتوحة</h2>
+    <h2 class="text-center text-primary mb-4">المسودات المفتوحة</h2>
 
-<!-- صندوق البحث -->
-<div class="search-box">
-    <form method="GET" action="" style="display: flex; gap: 10px; align-items: center;">
-        <input type="text" name="search" placeholder="ابحث برقم العربية..." value="{{ request.GET.search }}">
-        <button type="submit">🔍 بحث</button>
-        {% if request.GET.search %}
-            <a href="{% url 'drafts_page' %}" class="clear-search" style="background: #666; color: white; padding: 10px 15px; border-radius: 6px; text-decoration: none;">مسح البحث</a>
-        {% endif %}
-    </form>
+    <!-- صندوق البحث -->
+    <div class="search-box mb-3">
+        <form method="GET" action="" class="d-flex gap-2 align-items-center flex-wrap">
+            <input type="text" name="search" placeholder="ابحث برقم العربية..." value="{{ request.GET.search }}" class="form-control" style="min-width: 250px;">
+            <button type="submit" class="btn btn-primary">🔍 بحث</button>
+            {% if request.GET.search %}
+                <a href="{% url 'drafts_page' %}" class="btn btn-secondary">مسح البحث</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="table-responsive mt-4">
+        <table class="table table-bordered table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>رقم العربية</th>
+                    <th>المنتج</th>
+                    <th>الوزن الإجمالي الأول</th>
+                    <th>الصافي بعد العناصر</th>
+                    <th>الوزن الإجمالي الثاني</th>
+                    <th>الصافي بعد العناصر</th>
+                    <th>الصافي النهائي</th>
+                    <th>المرحلة</th>
+                    <th>الإجراءات</th>
+                    <th>الطباعة</th>
+                    <th>إنشاء GRPO</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for draft in drafts %}
+                <tr>
+                    <td data-label="ID">{{ draft.id }}</td>
+                    <td data-label="رقم العربية">{{ draft.vehicle.vehicle_number }}</td>
+                    <td data-label="المنتج">{{ draft.item.name }}<br><small class="text-muted">{{ draft.item.code }}</small></td>
+
+                    <td data-label="الوزن الإجمالي الأول">
+                        {% if draft.weight_first %}
+                            {{ draft.weight_first }} kg
+                        {% else %}
+                            <span class="text-danger">-</span>
+                        {% endif %}
+                    </td>
+                    
+                    <td data-label="الصافي بعد العناصر">
+                        {% if draft.calculated_net_weight_first %}
+                            <strong>{{ draft.calculated_net_weight_first }}</strong> kg
+                            {% if draft.weight_first and draft.calculated_net_weight_first != draft.weight_first %}
+                                <br><small class="text-muted">
+                                    (التعديل: 
+                                    {% if draft.calculated_net_weight_first > draft.weight_first %}
+                                        +{{ draft.calculated_net_weight_first|add:draft.weight_first|floatformat:2 }}
+                                    {% else %}
+                                        {{ draft.calculated_net_weight_first|add:draft.weight_first|floatformat:2 }}
+                                    {% endif %}
+                                    kg)
+                                </small>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-danger">-</span>
+                        {% endif %}
+                    </td>
+
+                    <td data-label="الوزن الإجمالي الثاني">
+                        {% if draft.weight_second %}
+                            {{ draft.weight_second }} kg
+                        {% else %}
+                            <span class="text-warning">-</span>
+                        {% endif %}
+                    </td>
+                    
+                    <td data-label="الصافي بعد العناصر">
+                        {% if draft.calculated_net_weight_second %}
+                            <strong>{{ draft.calculated_net_weight_second }}</strong> kg
+                            {% if draft.weight_second and draft.calculated_net_weight_second != draft.weight_second %}
+                                <br><small class="text-muted">
+                                    (التعديل: 
+                                    {% if draft.calculated_net_weight_second > draft.weight_second %}
+                                        +{{ draft.calculated_net_weight_second|add:draft.weight_second|floatformat:2 }}
+                                    {% else %}
+                                        {{ draft.calculated_net_weight_second|add:draft.weight_second|floatformat:2 }}
+                                    {% endif %}
+                                    kg)
+                                </small>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-warning">-</span>
+                        {% endif %}
+                    </td>
+
+                    <td data-label="الصافي النهائي">
+                        {% if draft.calculated_net_weight_final %}
+                            <strong class="text-success">{{ draft.calculated_net_weight_final }} kg</strong>
+                            <br><small class="text-muted">
+                                |{{ draft.calculated_net_weight_first|default:0 }} - {{ draft.calculated_net_weight_second|default:0 }}|
+                            </small>
+                        {% else %}
+                            <span class="text-warning">-</span>
+                        {% endif %}
+                    </td>
+
+                    <td data-label="المرحلة">
+                        {% if draft.weight_second %}
+                            <span class="badge bg-success">مكتملة</span>
+                        {% elif draft.weight_first %}
+                            <span class="badge bg-warning text-dark">بانتظار الوزنة الثانية</span>
+                        {% else %}
+                            <span class="badge bg-danger">بانتظار الوزنة الأولى</span>
+                        {% endif %}
+                    </td>
+
+                    <td data-label="الإجراءات">
+                        {% if draft.weight_first and not draft.weight_second %}
+                            <a class="btn btn-info btn-sm" href="{% url 'resume_draft' draft.id %}">
+                                استكمال الوزن الثاني
+                            </a>
+                        {% elif draft.weight_second %}
+                            <span class="text-muted">مكتمل</span>
+                        {% else %}
+                            <a class="btn btn-primary btn-sm" href="{% url 'scale_form' %}">
+                                بدء الوزن الأول
+                            </a>
+                        {% endif %}
+                    </td>
+
+                    <td data-label="الطباعة">
+                        <div class="d-flex flex-column gap-1">
+                            {% if draft.weight_first %}
+                                <!-- زر طباعة تصريح الدخول -->
+                                <a class="btn btn-primary btn-sm" href="{% url 'scale_permit' draft.id %}" target="_blank">
+                                    🖨️ تصريح دخول
+                                </a>
+                            {% endif %}
+                            
+                            {% if draft.weight_second %}
+                                <!-- زر طباعة كارت الوزن النهائي -->
+                                <a class="btn btn-success btn-sm" href="{% url 'final_scale_card' draft.id %}" target="_blank">
+                                    📄 كارت الوزن
+                                </a>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <td data-label="إنشاء GRPO">
+                        {% if draft.grpo_created %}
+                            <span class="text-success fw-bold">✅ تم الإنشاء</span>
+                        {% elif draft.weight_second %}
+                            <a class="btn btn-success btn-sm" href="{% url 'grpo_page' draft.id %}">
+                                إنشاء GRPO
+                            </a>
+                        {% else %}
+                            <span class="text-muted">غير متاح</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="12" class="text-center py-5">
+                        {% if request.GET.search %}
+                            <div class="alert alert-warning">
+                                لا توجد مسودات مطابقة لرقم العربية "{{ request.GET.search }}"
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i> لا توجد مسودات مفتوحة حالياً
+                            </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<table>
-<thead>
-<tr>
-<th>ID</th>
-<th>رقم العربية</th>
-<th>المنتج</th>
-<th>الوزن الأول</th>
-<th>الصافي الأول</th>
-<th>الوزن الثاني</th>
-<th>الصافي الثاني</th>
-<th>الصافي النهائي</th>
-<th>المرحلة</th>
-<th>الإجراءات</th>
-<th>إنشاء GRPO</th>
-</tr>
-</thead>
-
-<tbody>
-{% for draft in drafts %}
-<tr>
-<td data-label="ID">{{ draft.id }}</td>
-<td data-label="رقم العربية">{{ draft.vehicle.vehicle_number }}</td>
-<td data-label="المنتج">{{ draft.item.name }} ({{ draft.item.code }})</td>
-
-<td data-label="الوزن الأول">
-    {% if draft.weight_first is not None %}
-        {{ draft.weight_first }}
-    {% else %}
-        -
-    {% endif %}
-</td>
-<td data-label="الصافي الأول">
-    {% if draft.net_weight_first is not None %}
-        {{ draft.net_weight_first }}
-    {% else %}
-        -
-    {% endif %}
-</td>
-
-<td data-label="الوزن الثاني">
-    {% if draft.weight_second is not None %}
-        {{ draft.weight_second }}
-    {% else %}
-        -
-    {% endif %}
-</td>
-<td data-label="الصافي الثاني">
-    {% if draft.net_weight_second is not None %}
-        {{ draft.net_weight_second }}
-    {% else %}
-        -
-    {% endif %}
-</td>
-
-<td data-label="الصافي النهائي">
-    {% if draft.net_weight_final is not None %}
-        {{ draft.net_weight_final }}
-    {% else %}
-        -
-    {% endif %}
-</td>
-
-<td data-label="المرحلة">
-    {% if draft.weight_second %}
-        مكتملة
-    {% elif draft.weight_first %}
-        الوزنة الثانية لم تُسجل بعد
-    {% else %}
-        الوزنة الأولى لم تُسجل بعد
-    {% endif %}
-</td>
-
-<td data-label="الإجراءات">
-    {% if not draft.weight_second %}
-        <a class="action-link" href="{% url 'resume_draft' draft.id %}">استكمال الوزن الثاني</a>
-    {% else %}
-        <span>مغلق</span>
-    {% endif %}
-</td>
-
-<td data-label="إنشاء GRPO">
-    {% if draft.grpo_created %}
-        <span style="color:green; font-weight:bold;">تم الإنشاء</span>
-    {% elif draft.weight_second %}
-        <a class="action-link" href="{% url 'grpo_page' draft.id %}">اذهب لإنشاء GRPO</a>
-    {% else %}
-        <span style="color:#999;">غير متاح</span>
-    {% endif %}
-</td>
-</tr>
-{% empty %}
-<tr>
-<td colspan="11">
-    {% if request.GET.search %}
-        لا توجد مسودات مطابقة لرقم العربية "{{ request.GET.search }}"
-    {% else %}
-        لا توجد مسودات مفتوحة
-    {% endif %}
-</td>
-</tr>
-{% endfor %}
-</tbody>
-
-</table>
-</div>
-
-</body>
-</html>
+{% endblock %}

@@ -1,186 +1,52 @@
-<!DOCTYPE html>
-<html lang="ar">
-<head>
-<meta charset="UTF-8">
-<title>إدارة الأصناف</title>
-<style>
-    body {
-        font-family: "Cairo", sans-serif;
-        background-color: #f5f6fa;
-        margin: 0;
-        padding: 0;
-        direction: rtl;
-    }
+{% extends "base.html" %}
 
-    header {
-        background-color: #007bff;
-        color: white;
-        padding: 15px 30px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    }
+{% block title %}إدارة الأصناف{% endblock %}
+{% block header_title %}إدارة الأصناف{% endblock %}
 
-    header h1 {
-        margin: 0;
-        font-size: 22px;
-    }
-
-    header a {
-        color: white;
-        text-decoration: none;
-        background-color: #0056b3;
-        padding: 8px 16px;
-        border-radius: 6px;
-        transition: 0.3s;
-    }
-
-    header a:hover {
-        background-color: #004494;
-    }
-
-    .container {
-        max-width: 900px;
-        margin: 40px auto;
-        background-color: white;
-        padding: 25px;
-        border-radius: 12px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    }
-
-    h2 {
-        text-align: center;
-        color: #333;
-        margin-bottom: 25px;
-    }
-
-    .add-btn {
-        display: block;
-        width: fit-content;
-        margin: 0 auto 25px auto;
-        background-color: #28a745;
-        color: white;
-        text-decoration: none;
-        padding: 10px 20px;
-        border-radius: 6px;
-        transition: 0.3s;
-    }
-
-    .add-btn:hover {
-        background-color: #218838;
-    }
-
-    ul {
-        list-style-type: none;
-        padding: 0;
-    }
-
-    .item {
-        background-color: #f9f9f9;
-        border: 1px solid #ddd;
-        padding: 15px;
-        margin-bottom: 15px;
-        border-radius: 8px;
-        transition: 0.3s;
-    }
-
-    .item:hover {
-        background-color: #eef4ff;
-    }
-
-    .item-name {
-        font-weight: bold;
-        font-size: 18px;
-        color: #007bff;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .sub-list {
-        margin-top: 10px;
-        padding-right: 20px;
-        color: #555;
-    }
-
-    .sub-list li {
-        margin-bottom: 5px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .delete-btn, .delete-item-btn {
-        background-color: #d9534f;
-        color: white;
-        border: none;
-        border-radius: 5px;
-        padding: 3px 8px;
-        cursor: pointer;
-        font-size: 12px;
-        transition: 0.3s;
-    }
-
-    .delete-btn:hover, .delete-item-btn:hover {
-        background-color: #b52b27;
-    }
-
-    @media (max-width: 600px) {
-        .container {
-            margin: 20px;
-            padding: 15px;
-        }
-
-        header {
-            flex-direction: column;
-            text-align: center;
-        }
-
-        header a {
-            margin-top: 10px;
-        }
-    }
-</style>
-</head>
-<body>
-
-<header>
-    <h1>إدارة الأصناف</h1>
-    <a href="{% url 'dashboard' %}">الرجوع للرئيسية</a>
-</header>
-
+{% block content %}
 <div class="container">
-    <h2>قائمة الأصناف</h2>
-    <a href="{% url 'add_item' %}" class="add-btn">➕ إضافة صنف جديد</a>
+    <div class="mb-4">  <!-- إضافة container للزر -->
+        <a href="{% url 'add_item' %}" class="btn btn-success">  <!-- تغيير add-btn إلى btn btn-success -->
+            <i class="fa-solid fa-plus"></i> إضافة صنف جديد
+        </a>
+    </div>
 
-    <ul>
+    <ul class="list">  <!-- إضافة class list -->
         {% for item in items %}
-        <li class="item">
-            <div class="item-name">
-                <span>{{ item.name }} ({{ item.code }})</span>
-                <form method="post" action="{% url 'delete_item' item.id %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذا الصنف وكل العناصر التابعة له؟');">
+        <li class="list-item">  <!-- تغيير item إلى list-item -->
+            <div class="d-flex justify-content-between align-items-center mb-2">  <!-- إضافة كلاسات -->
+                <span class="fw-bold text-primary fs-5">  <!-- إضافة كلاسات -->
+                    {{ item.name }} ({{ item.code }})
+                </span>
+                <form method="post" action="{% url 'delete_item' item.id %}" class="mb-0" onsubmit="return confirm('هل أنت متأكد من حذف هذا الصنف وكل العناصر التابعة له؟');">
                     {% csrf_token %}
-                    <button type="submit" class="delete-item-btn">🗑️ حذف الصنف</button>
+                    <button type="submit" class="btn btn-danger btn-sm">  <!-- تغيير delete-item-btn إلى btn btn-danger btn-sm -->
+                        <i class="fa-solid fa-trash"></i> حذف الصنف
+                    </button>
                 </form>
             </div>
-            <ul class="sub-list">
+            <ul class="list-nested">  <!-- تغيير sub-list إلى list-nested -->
                 {% for elem in item.elements.all %}
-                    <li>
-                        <span>🔹 {{ elem.name }} — {{ elem.weight }} كجم</span>
-                        <form method="post" action="{% url 'delete_element' elem.id %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذا العنصر؟');">
+                    <li class="list-item d-flex justify-content-between align-items-center">  <!-- إضافة كلاسات -->
+                        <span class="text-dark">  <!-- إضافة كلاس -->
+                            <i class="fa-solid fa-cube text-info"></i> {{ elem.name }} — {{ elem.weight }} كجم
+                        </span>
+                        <form method="post" action="{% url 'delete_element' elem.id %}" class="mb-0" onsubmit="return confirm('هل أنت متأكد من حذف هذا العنصر؟');">
                             {% csrf_token %}
-                            <button type="submit" class="delete-btn">حذف</button>
+                            <button type="submit" class="btn btn-outline-danger btn-sm">  <!-- تغيير delete-btn إلى btn btn-outline-danger btn-sm -->
+                                <i class="fa-solid fa-trash"></i> حذف
+                            </button>
                         </form>
                     </li>
                 {% endfor %}
             </ul>
         </li>
         {% empty %}
-            <li>🚫 لا توجد أصناف مسجلة حالياً.</li>
+            <li class="list-item text-center text-muted py-4">  <!-- إضافة كلاسات -->
+                <i class="fa-solid fa-box-open fs-1 mb-2 d-block"></i>
+                🚫 لا توجد أصناف مسجلة حالياً.
+            </li>
         {% endfor %}
     </ul>
 </div>
-
-</body>
-</html>
+{% endblock %}
